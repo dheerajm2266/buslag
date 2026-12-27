@@ -1,0 +1,185 @@
+"""These tests replace MBTA with a fake, so they are fast and work offline."""
+
+from datetime import datetime, timedelta, timezone
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+
+NOW = datetime.now(timezone.utc)
+
+
+def at(minutes: float) -> str:
+    return (NOW + timedelta(minutes=minutes)).isoformat()
+
+
+def prediction(id: str, arrival, departure, stop="s1", schedule=None, **attributes) -> dict:
+    link = {"stop": stop, "trip": "t1", "schedule": schedule}
+    return {
+        "id": id,
+        "attributes": {
+            "arrival_time": arrival,
+            "departure_time": departure,
+            "direction_id": 0,
+            "schedule_relationship": None,
+            **attributes,
+        },
+        "relationships": {
+            k: {"data": {"type": k, "id": v} if v else None} for k, v in link.items()
+        },
+    }
+
+
+ROUTES = {
+    "data": [
+        {
+            "id": "1",
+            "attributes": {
+                "long_name": "Harvard Square - Nubian Station",
+                "direction_names": ["Outbound", "Inbound"],
+            },
+        }
+    ]
+}
+VEHICLES = {
+    "data": [
+        {
+            "id": "y1",
+            "attributes": {
+                "label": "1918",
+                "latitude": 42.3,
+                "longitude": -71.1,
+                "bearing": 90,
+                "direction_id": 0,
+                "current_status": "STOPPED_AT",
+                "updated_at": at(-1),
+            },
+        },
+        {"id": "no-gps", "attributes": {"latitude": None, "longitude": None}},
+    ]
+}
+PREDICTIONS = {
+    "data": [
+        prediction("later", at(20), at(20), stop="s2", direction_id=1),
+        prediction("soon", at(5), at(6), schedule="sch1"),
+        prediction("departed", at(-2), at(-1)),
+        prediction("last-stop", at(3), None),
+        prediction("cancelled", at(4), at(4), schedule_relationship="CANCELLED"),
+        prediction("first-stop", None, at(10), schedule="sch1"),
+    ],
+    "included": [
+        {"type": "stop", "id": "s1", "attributes": {"name": "Harvard"}},
+        {"type": "trip", "id": "t1", "attributes": {"headsign": "Nubian"}},
+        {
+            "type": "schedule",
+            "id": "sch1",
+            "attributes": {"arrival_time": at(1), "departure_time": at(2)},
+        },
+    ],
+}
+
+
+class FakeMBTA:
+    def __init__(self):
+        self.requests: list[httpx.Request] = []
+        self.failure: httpx.Response | Exception | None = None
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if isinstance(self.failure, Exception):
+            raise self.failure
+        if self.failure:
+            return self.failure
+        bodies = {"/routes": ROUTES, "/vehicles": VEHICLES, "/predictions": PREDICTIONS}
+        return httpx.Response(200, json=bodies[request.url.path])
+
+
+@pytest.fixture
+def mbta():
+    return FakeMBTA()
+
+
+@pytest.fixture
+def api(mbta):
+    settings = Settings(_env_file=None, mbta_api_key="test-key", route_ids=["1", "28"])
+    with TestClient(create_app(settings, httpx.MockTransport(mbta))) as client:
+        yield client
+
+
+def ids(response) -> list[str]:
+    return [p["id"] for p in response.json()["predictions"]]
+
+
+def test_health_works_even_when_mbta_is_down(api, mbta):
+    mbta.failure = httpx.ConnectError("down")
+    assert api.get("/health").json() == {"status": "ok"}
+
+
+def test_routes(api, mbta):
+    body = api.get("/routes").json()
+    assert body["routes"][0]["name"] == "Harvard Square - Nubian Station"
+    assert mbta.requests[0].url.params["filter[id]"] == "1,28"
+    assert mbta.requests[0].headers["x-api-key"] == "test-key"
+
+
+def test_vehicles_without_a_position_are_dropped(api):
+    body = api.get("/routes/1/vehicles").json()
+    assert [v["id"] for v in body["vehicles"]] == ["y1"]
+    assert body["fetched_at"]
+
+
+def test_predictions_hide_unboardable_buses_and_sort_by_time(api):
+    assert ids(api.get("/routes/1/predictions")) == ["soon", "first-stop", "later"]
+
+
+def test_prediction_joins_stop_trip_and_schedule(api):
+    body = api.get("/routes/1/predictions").json()
+    soon, first_stop, later = body["predictions"]
+    assert (soon["stop_name"], soon["headsign"]) == ("Harvard", "Nubian")
+    # Arrival is compared with scheduled arrival, departure with scheduled departure.
+    assert datetime.fromisoformat(soon["scheduled_time"]) == datetime.fromisoformat(at(1))
+    assert datetime.fromisoformat(first_stop["scheduled_time"]) == datetime.fromisoformat(at(2))
+    assert later["scheduled_time"] is None
+    assert "not confirmed arrivals" in body["notice"]
+
+
+def test_prediction_filters(api):
+    assert ids(api.get("/routes/1/predictions?stop_id=s2")) == ["later"]
+    assert ids(api.get("/routes/1/predictions?direction_id=1")) == ["later"]
+    assert ids(api.get("/routes/1/predictions?limit=1")) == ["soon"]
+    assert api.get("/routes/1/predictions?limit=0").status_code == 422
+
+
+def test_untracked_route_is_404_and_never_reaches_mbta(api, mbta):
+    assert api.get("/routes/999/vehicles").status_code == 404
+    assert mbta.requests == []
+
+
+def test_repeat_requests_use_the_cache(api, mbta):
+    first = api.get("/routes/1/vehicles").json()
+    assert api.get("/routes/1/vehicles").json() == first
+    assert len(mbta.requests) == 1
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        httpx.ConnectError("down"),
+        httpx.ReadTimeout("slow"),
+        httpx.Response(429),
+        httpx.Response(500),
+        httpx.Response(200, text="<html>not json</html>"),
+        httpx.Response(200, json={"errors": []}),
+    ],
+    ids=["unreachable", "timeout", "rate-limited", "server-error", "not-json", "wrong-shape"],
+)
+def test_mbta_failures_become_a_clean_503_then_recover(api, mbta, failure):
+    mbta.failure = failure
+    response = api.get("/routes/1/vehicles")
+    assert response.status_code == 503
+    assert response.headers["Retry-After"] == "30"
+    mbta.failure = None
+    assert api.get("/routes/1/vehicles").status_code == 200

@@ -1,0 +1,23 @@
+# MetroPulse
+
+Public dashboard for a few MBTA bus routes: live map, predicted arrivals, predicted-delay history.
+Owner is a college junior who wants to learn: explain decisions briefly, one feature at a time.
+
+## Commands
+- Test: `.venv/bin/pytest`
+- Run: `.venv/bin/uvicorn app.main:app --reload`
+
+## Layout
+- `app/config.py` settings from environment / `.env`
+- `app/mbta.py` the only code that knows MBTA's API: fetching, caching, parsing
+- `app/schemas.py` our response shapes
+- `app/main.py` endpoints
+- `tests/` use a fake MBTA; tests must never call the real API
+
+## Rules
+- Stack: FastAPI, SQLite, plain HTML/CSS/JS, Leaflet, Chart.js, Pytest. No ML, auth, Kafka or AWS in V1.
+- Never call predictions "actual arrivals", or predicted delay "on-time performance".
+- Credit MassDOT/MBTA; never use their logos or imply endorsement. See `docs/PREFLIGHT.md`.
+- Secrets only in `.env` or host settings. Never ask for them in chat.
+- Ask before publishing, pushing publicly, or spending money.
+- Run tests and update `PROGRESS.md` after each milestone.
