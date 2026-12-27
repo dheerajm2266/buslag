@@ -14,6 +14,8 @@ Owner is a college junior who wants to learn: explain decisions briefly, one fea
 - `app/collector.py` background loop that fills it, inside the web server process
 - `app/schemas.py` our response shapes
 - `app/main.py` endpoints
+- `app/backup.py` safe database copy: `.venv/bin/python -m app.backup`
+- `Dockerfile`, `fly.toml` hosting on Fly.io, steps in `docs/DEPLOY.md`; `.github/workflows/test.yml` automatic tests
 - `static/` the website: plain HTML, CSS and JS, no build step; Leaflet and Chart.js from a CDN
 - `tests/` use a fake MBTA; tests must never call the real API
 

@@ -17,7 +17,9 @@ to `.env` and add one to raise the limit from 20 to 1,000 requests per minute.
 While the server runs, it records predictions every minute in `data/buslag.db`. It stops
 recording when the server stops or the computer sleeps. Set `COLLECTOR_ENABLED=false` to turn it off.
 
-Run the tests with `.venv/bin/pytest`.
+Run the tests with `.venv/bin/pytest`. GitHub also runs them on every pull request.
+
+Backups and hosting: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Endpoints
 
