@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 import httpx
 
 from app.config import Settings
-from app.schemas import Prediction, Route, Vehicle
+from app.schemas import Prediction, Route, Stop, Vehicle
 
 NOT_RUNNING = {"CANCELLED", "CANCELED", "SKIPPED", "NO_DATA"}
 
@@ -25,6 +25,7 @@ class MBTAClient:
 
     def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
         key = settings.mbta_api_key.get_secret_value()
+        self._live_ttl = settings.live_cache_seconds
         self._http = httpx.AsyncClient(
             base_url=settings.mbta_base_url,
             headers={"x-api-key": key} if key else {},
@@ -57,6 +58,11 @@ class MBTAClient:
             self._cache[cache_key] = (time.monotonic(), fetched_at, body)
             return fetched_at, body
 
+    async def predictions(self, route_id: str) -> tuple[datetime, dict]:
+        """Shared by the website and the collector, so they share the cache too."""
+        params = {"filter[route]": route_id, "include": "stop,trip,schedule"}
+        return await self.get("/predictions", params, self._live_ttl)
+
 
 def _related_id(item: dict, name: str) -> str | None:
     data = item.get("relationships", {}).get(name, {}).get("data")
@@ -73,8 +79,18 @@ def parse_routes(body: dict) -> list[Route]:
             id=item["id"],
             name=item["attributes"]["long_name"],
             direction_names=item["attributes"].get("direction_names") or [],
+            direction_destinations=item["attributes"].get("direction_destinations") or [],
         )
         for item in body["data"]
+    ]
+
+
+def parse_stops(body: dict) -> list[Stop]:
+    """MBTA returns these in the order the bus reaches them."""
+    return [
+        Stop(id=item["id"], **{k: item["attributes"][k] for k in ("name", "latitude", "longitude")})
+        for item in body["data"]
+        if item["attributes"].get("latitude") is not None
     ]
 
 
@@ -108,6 +124,12 @@ def parse_predictions(body: dict, now: datetime) -> list[Prediction]:
     # MBTA sends stops, trips and schedules once each in "included"; predictions
     # refer to them by id. Index them so we can join the two.
     included = {(i["type"], i["id"]): i["attributes"] for i in body.get("included", [])}
+    # Predictions name a bus bay ("64"), but stop lists name its station ("place-nubn").
+    stations = {
+        i["id"]: _related_id(i, "parent_station")
+        for i in body.get("included", [])
+        if i["type"] == "stop"
+    }
 
     predictions = []
     for item in body["data"]:
@@ -125,7 +147,9 @@ def parse_predictions(body: dict, now: datetime) -> list[Prediction]:
                 id=item["id"],
                 trip_id=_related_id(item, "trip"),
                 stop_id=_related_id(item, "stop"),
+                station_id=stations.get(_related_id(item, "stop")),
                 stop_name=stop.get("name"),
+                stop_sequence=a.get("stop_sequence"),
                 headsign=trip.get("headsign"),
                 direction_id=a.get("direction_id"),
                 predicted_time=_time(a[field]),

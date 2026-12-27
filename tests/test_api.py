@@ -40,6 +40,7 @@ ROUTES = {
             "attributes": {
                 "long_name": "Harvard Square - Nubian Station",
                 "direction_names": ["Outbound", "Inbound"],
+                "direction_destinations": ["Harvard Square", "Nubian Station"],
             },
         }
     ]
@@ -71,7 +72,12 @@ PREDICTIONS = {
         prediction("first-stop", None, at(10), schedule="sch1"),
     ],
     "included": [
-        {"type": "stop", "id": "s1", "attributes": {"name": "Harvard"}},
+        {
+            "type": "stop",
+            "id": "s1",
+            "attributes": {"name": "Harvard"},
+            "relationships": {"parent_station": {"data": {"id": "place-harsq"}}},
+        },
         {"type": "trip", "id": "t1", "attributes": {"headsign": "Nubian"}},
         {
             "type": "schedule",
@@ -79,6 +85,14 @@ PREDICTIONS = {
             "attributes": {"arrival_time": at(1), "departure_time": at(2)},
         },
     ],
+}
+
+
+STOPS = {
+    "data": [
+        {"id": id, "attributes": {"name": id, "latitude": 42.3, "longitude": -71.1}}
+        for id in ("place-harsq", "s2")
+    ]
 }
 
 
@@ -93,7 +107,12 @@ class FakeMBTA:
             raise self.failure
         if self.failure:
             return self.failure
-        bodies = {"/routes": ROUTES, "/vehicles": VEHICLES, "/predictions": PREDICTIONS}
+        bodies = {
+            "/routes": ROUTES,
+            "/stops": STOPS,
+            "/vehicles": VEHICLES,
+            "/predictions": PREDICTIONS,
+        }
         return httpx.Response(200, json=bodies[request.url.path])
 
 
@@ -103,8 +122,14 @@ def mbta():
 
 
 @pytest.fixture
-def api(mbta):
-    settings = Settings(_env_file=None, mbta_api_key="test-key", route_ids=["1", "28"])
+def api(mbta, tmp_path):
+    settings = Settings(
+        _env_file=None,
+        mbta_api_key="test-key",
+        route_ids=["1", "28"],
+        database_path=tmp_path / "test.db",
+        collector_enabled=False,
+    )
     with TestClient(create_app(settings, httpx.MockTransport(mbta))) as client:
         yield client
 
@@ -151,6 +176,24 @@ def test_prediction_filters(api):
     assert ids(api.get("/routes/1/predictions?direction_id=1")) == ["later"]
     assert ids(api.get("/routes/1/predictions?limit=1")) == ["soon"]
     assert api.get("/routes/1/predictions?limit=0").status_code == 422
+
+
+def test_choosing_a_station_finds_buses_at_its_bays(api):
+    assert ids(api.get("/routes/1/predictions?stop_id=place-harsq")) == ["soon", "first-stop"]
+
+
+def test_stops_keep_route_order(api, mbta):
+    body = api.get("/routes/1/stops?direction_id=0").json()
+    assert [s["id"] for s in body["stops"]] == ["place-harsq", "s2"]
+    assert mbta.requests[0].url.params["filter[direction_id]"] == "0"
+    assert api.get("/routes/1/stops").status_code == 422
+
+
+def test_website_is_served_without_hiding_the_api(api):
+    assert "<title>MetroPulse" in api.get("/").text
+    assert api.get("/app.js").status_code == 200
+    assert api.get("/docs").status_code == 200
+    assert api.get("/.env").status_code == 404
 
 
 def test_untracked_route_is_404_and_never_reaches_mbta(api, mbta):
