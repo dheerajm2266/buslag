@@ -1,15 +1,13 @@
 # Deploying BusLag to Fly.io
 
-**Not deployed yet.** These steps follow Fly's documentation but have not been run.
-Steps 2-4 need a Fly account with a card and can cost money.
+Live at https://buslag.fly.dev since 2026-12-27: one 256 MB machine and a 1 GB disk in `iad`.
+The first deployment was made from Fly's website; the steps below do the same from a terminal.
 
-## Before launch
-- [ ] Search BusLag and similar spellings in the [USPTO database](https://tmsearch.uspto.gov/)
-- [ ] Recheck [Fly's prices](https://docs.fly.io/about/pricing). Estimate on 2026-12-26: about $2.40/month
-      (256 MB machine $2.19, 1 GB disk $0.15, little traffic), within the $5 of monthly usage on the free plan
-- [ ] Automatic tests are green on GitHub
+[Fly's prices](https://docs.fly.io/about/pricing) on 2026-12-26 put this at about $2.40/month, within
+the $5 of monthly usage on the free plan. Going over $5 bills the whole month. Without a card, Fly
+stops machines after 5 minutes.
 
-## Steps
+## Deploying from scratch
 1. Install Fly's tool and sign in: `brew install flyctl`, then `fly auth login`
 2. Reserve the name: `fly apps create buslag`. If it is taken, pick another and change `app` in `fly.toml`
 3. Send the MBTA key without showing it: `grep '^MBTA_API_KEY=' .env | fly secrets import`
@@ -18,6 +16,11 @@ Steps 2-4 need a Fly account with a card and can cost money.
 
 `--ha=false` matters. Without it Fly may add a second machine, which would have its own separate
 history and cost more.
+
+Changing a secret does not start a stopped machine. If the site is down afterwards, run
+`fly machine list`, then `fly machine start <id>`.
+
+To publish a new version, run step 4 again from an up-to-date `main`.
 
 ## Backups
 | What | When | Kept |
