@@ -1,27 +1,31 @@
-# Fly.io hosting setup. See docs/DEPLOY.md. Secrets never go in this file.
-app = "buslag"
-primary_region = "iad" # Virginia, the closest region to Boston that Fly recommends
+# fly.toml app configuration file generated for buslag on 2026-12-27T06:42:58Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'buslag'
+primary_region = 'iad'
+
+[build]
+[[mounts]]
+  source = 'buslag_data'
+  destination = '/data'
+  initial_size = '1GB'
+  snapshot_retention = 14
 
 [http_service]
   internal_port = 8080
   force_https = true
-  # Never sleep: the collector has to keep recording.
-  auto_stop_machines = "off"
+  auto_stop_machines = 'off'
   auto_start_machines = false
 
   [[http_service.checks]]
-    method = "GET"
-    path = "/health"
-    interval = "30s"
-    timeout = "5s"
-    grace_period = "15s"
-
-[[mounts]]
-  source = "buslag_data"
-  destination = "/data"
-  initial_size = "1GB"
-  snapshot_retention = 14
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '15s'
+    method = 'GET'
+    path = '/health'
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "256mb"
+  size = 'shared-cpu-1x'
+  memory = '256mb'
