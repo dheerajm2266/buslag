@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -12,3 +14,6 @@ class Settings(BaseSettings):
     route_ids: list[str] = ["1", "28", "66"]
     live_cache_seconds: float = 15
     route_cache_seconds: float = 3600
+    database_path: Path = Path("data/metropulse.db")
+    collector_enabled: bool = True
+    collect_every_seconds: float = 60

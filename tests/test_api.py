@@ -103,8 +103,14 @@ def mbta():
 
 
 @pytest.fixture
-def api(mbta):
-    settings = Settings(_env_file=None, mbta_api_key="test-key", route_ids=["1", "28"])
+def api(mbta, tmp_path):
+    settings = Settings(
+        _env_file=None,
+        mbta_api_key="test-key",
+        route_ids=["1", "28"],
+        database_path=tmp_path / "test.db",
+        collector_enabled=False,
+    )
     with TestClient(create_app(settings, httpx.MockTransport(mbta))) as client:
         yield client
 

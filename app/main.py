@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from typing import Annotated
 
@@ -6,9 +7,16 @@ import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
+from app.collector import collect_forever
 from app.config import Settings
+from app.history import LATE_SECONDS, History
 from app.mbta import MBTAClient, MBTAError, parse_predictions, parse_routes, parse_vehicles
-from app.schemas import PredictionsResponse, RoutesResponse, VehiclesResponse
+from app.schemas import (
+    DailyDelaysResponse,
+    PredictionsResponse,
+    RoutesResponse,
+    VehiclesResponse,
+)
 
 
 def create_app(
@@ -20,7 +28,17 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.mbta = MBTAClient(settings, transport)
+        app.state.history = History(settings.database_path)
+        collector = None
+        if settings.collector_enabled:
+            collector = asyncio.create_task(
+                collect_forever(app.state.mbta, app.state.history, settings)
+            )
         yield
+        if collector:
+            collector.cancel()
+            with suppress(asyncio.CancelledError):
+                await collector
         await app.state.mbta.close()
 
     app = FastAPI(
@@ -79,11 +97,7 @@ def create_app(
         direction_id: Annotated[int | None, Query(ge=0, le=1)] = None,
         limit: Annotated[int, Query(ge=1, le=200)] = 20,
     ) -> PredictionsResponse:
-        fetched_at, body = await mbta.get(
-            "/predictions",
-            {"filter[route]": route_id, "include": "stop,trip,schedule"},
-            settings.live_cache_seconds,
-        )
+        fetched_at, body = await mbta.predictions(route_id)
         found = [
             p
             for p in parse_predictions(body, now=datetime.now(timezone.utc))
@@ -92,6 +106,21 @@ def create_app(
         ]
         return PredictionsResponse(
             route_id=route_id, fetched_at=fetched_at, predictions=found[:limit]
+        )
+
+    # Plain "def": FastAPI runs it in a worker thread, so SQLite cannot block the server.
+    @app.get("/routes/{route_id}/delays/daily")
+    def daily_delays(
+        route_id: RouteId,
+        request: Request,
+        days: Annotated[int, Query(ge=1, le=90)] = 14,
+    ) -> DailyDelaysResponse:
+        history: History = request.app.state.history
+        return DailyDelaysResponse(
+            route_id=route_id,
+            last_collected_at=history.last_collected(route_id),
+            late_means_minutes=LATE_SECONDS // 60,
+            days=history.daily(route_id, days, now=datetime.now(timezone.utc)),
         )
 
     return app

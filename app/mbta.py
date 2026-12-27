@@ -25,6 +25,7 @@ class MBTAClient:
 
     def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
         key = settings.mbta_api_key.get_secret_value()
+        self._live_ttl = settings.live_cache_seconds
         self._http = httpx.AsyncClient(
             base_url=settings.mbta_base_url,
             headers={"x-api-key": key} if key else {},
@@ -56,6 +57,11 @@ class MBTAClient:
             fetched_at = datetime.now(timezone.utc)
             self._cache[cache_key] = (time.monotonic(), fetched_at, body)
             return fetched_at, body
+
+    async def predictions(self, route_id: str) -> tuple[datetime, dict]:
+        """Shared by the website and the collector, so they share the cache too."""
+        params = {"filter[route]": route_id, "include": "stop,trip,schedule"}
+        return await self.get("/predictions", params, self._live_ttl)
 
 
 def _related_id(item: dict, name: str) -> str | None:
@@ -126,6 +132,7 @@ def parse_predictions(body: dict, now: datetime) -> list[Prediction]:
                 trip_id=_related_id(item, "trip"),
                 stop_id=_related_id(item, "stop"),
                 stop_name=stop.get("name"),
+                stop_sequence=a.get("stop_sequence"),
                 headsign=trip.get("headsign"),
                 direction_id=a.get("direction_id"),
                 predicted_time=_time(a[field]),
