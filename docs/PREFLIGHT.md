@@ -27,8 +27,9 @@ whose departure time is missing or past.
 
 ## Name
 **BusLag** (chosen 2026-12-27). A quick screen found no matching US App Store app or web result, and
-buslag.com was not registered. This is not a trademark clearance: **search the
-[USPTO database](https://tmsearch.uspto.gov/), including similar spellings, before launch.**
+buslag.com was not registered. A [USPTO](https://tmsearch.uspto.gov/) search the same day found nothing
+for "buslag". The only mark found combining both words was LAG BUS, an abandoned application from a
+Belgian bus maker. This is not a trademark clearance: **ask a trademark lawyer before charging money.**
 
 The working title, MetroPulse, was dropped because it is the name of
 [WMATA's official transit app](https://www.wmata.com/initiatives/metro-pulse.html).

@@ -32,12 +32,13 @@ Done when: a stranger can pick a route and explain what each section shows.
 
 ## Week 4: launch
 - [x] Final name chosen: BusLag
-- [ ] USPTO search for BusLag (blocks launch)
+- [x] USPTO search for BusLag: nothing blocking found (not legal clearance)
 - [x] Backup command, tested while the database is being written to
 - [x] Hosting files and deployment guide written
-- [ ] Automatic tests and container check pass on GitHub
-- [ ] Deploy to Fly.io with a persistent disk
+- [x] Automatic tests and container check pass on GitHub
+- [x] Deployed to https://buslag.fly.dev with a persistent disk (2026-12-27); local history merged in
 - [ ] 3-5 people try it; fix the top confusions
-- [ ] README with screenshots and architecture diagram; interview notes
+- [x] README with screenshots and architecture diagram; interview notes
+- [ ] Site stays up for 48 hours; check Fly usage
 
 Done when: the public URL stays up for 48 hours with the collector running.
