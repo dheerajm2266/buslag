@@ -28,7 +28,7 @@ GitHub Actions, Docker and Fly.io.
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
     MBTA["MBTA V3 API"]
     subgraph Fly["One Fly.io machine"]
         Client["MBTA client<br/>15-second cache"]
