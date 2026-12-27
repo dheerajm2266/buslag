@@ -190,7 +190,7 @@ def test_stops_keep_route_order(api, mbta):
 
 
 def test_website_is_served_without_hiding_the_api(api):
-    assert "<title>MetroPulse" in api.get("/").text
+    assert "<title>BusLag" in api.get("/").text
     assert api.get("/app.js").status_code == 200
     assert api.get("/docs").status_code == 200
     assert api.get("/.env").status_code == 404

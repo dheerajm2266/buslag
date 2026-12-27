@@ -31,7 +31,8 @@ Done when: a restart loses nothing and the summary matches a hand-checked sample
 Done when: a stranger can pick a route and explain what each section shows.
 
 ## Week 4: launch
-- [ ] Final name chosen (blocks launch)
+- [x] Final name chosen: BusLag
+- [ ] USPTO search for BusLag (blocks launch)
 - [ ] Deploy with persistent disk, backups and automated tests on GitHub
 - [ ] 3-5 people try it; fix the top confusions
 - [ ] README with screenshots and architecture diagram; interview notes

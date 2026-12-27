@@ -26,9 +26,12 @@ API limit: 20 requests/minute without a key, 1,000 with a free one.
 whose departure time is missing or past.
 
 ## Name
-"MetroPulse" is the name of [WMATA's official transit app](https://www.wmata.com/initiatives/metro-pulse.html).
-Search results also list METROPULSE trademark records (serials 98529964 and 98129549); the record pages
-could not be opened, so check them at USPTO. **Rename before launch.**
+**BusLag** (chosen 2026-12-27). A quick screen found no matching US App Store app or web result, and
+buslag.com was not registered. This is not a trademark clearance: **search the
+[USPTO database](https://tmsearch.uspto.gov/), including similar spellings, before launch.**
+
+The working title, MetroPulse, was dropped because it is the name of
+[WMATA's official transit app](https://www.wmata.com/initiatives/metro-pulse.html).
 
 ## Maps
 | Provider | Commercial use | Notes |

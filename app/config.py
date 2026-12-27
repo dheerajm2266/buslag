@@ -14,6 +14,6 @@ class Settings(BaseSettings):
     route_ids: list[str] = ["1", "28", "66"]
     live_cache_seconds: float = 15
     route_cache_seconds: float = 3600
-    database_path: Path = Path("data/metropulse.db")
+    database_path: Path = Path("data/buslag.db")
     collector_enabled: bool = True
     collect_every_seconds: float = 60
