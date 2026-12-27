@@ -55,7 +55,7 @@ def create_app(
         await app.state.mbta.close()
 
     app = FastAPI(
-        title="MetroPulse",
+        title="BusLag",
         description="Live and predicted MBTA bus data. Data provided by MassDOT/MBTA. "
         "Not affiliated with or endorsed by MassDOT or the MBTA.",
         version="0.1.0",

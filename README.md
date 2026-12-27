@@ -1,4 +1,4 @@
-# MetroPulse (working title)
+# BusLag
 
 A website showing live bus locations, predicted arrivals and predicted-delay history for a few
 Boston bus routes, built on the official MBTA V3 API. Progress: [PROGRESS.md](PROGRESS.md).
@@ -14,7 +14,7 @@ python3 -m venv .venv
 Open http://127.0.0.1:8000 for the website, or http://127.0.0.1:8000/docs for the API. An MBTA key is optional locally: copy `.env.example`
 to `.env` and add one to raise the limit from 20 to 1,000 requests per minute.
 
-While the server runs, it records predictions every minute in `data/metropulse.db`. It stops
+While the server runs, it records predictions every minute in `data/buslag.db`. It stops
 recording when the server stops or the computer sleeps. Set `COLLECTOR_ENABLED=false` to turn it off.
 
 Run the tests with `.venv/bin/pytest`.

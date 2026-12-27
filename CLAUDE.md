@@ -1,4 +1,4 @@
-# MetroPulse
+# BusLag
 
 Public dashboard for a few MBTA bus routes: live map, predicted arrivals, predicted-delay history.
 Owner is a college junior who wants to learn: explain decisions briefly, one feature at a time.

@@ -288,7 +288,7 @@ const loadDelays = () => attempt("delay trends", async () => {
   const recorded = view === "hourly" ? body.hours : body.days;
   $("delays").hidden = recorded.length === 0;
   if (recorded.length === 0) {
-    $("delays-note").textContent = "No history yet for this route. It builds up while MetroPulse is running.";
+    $("delays-note").textContent = "No history yet for this route. It builds up while BusLag is running.";
     return;
   }
   const total = recorded.reduce((sum, r) => sum + r.predictions, 0);
