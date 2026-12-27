@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from app.schemas import DailyDelay, Prediction
+from app.schemas import DailyDelay, HourlyDelay, Prediction
 
 BOSTON = ZoneInfo("America/New_York")
 LATE_SECONDS = 5 * 60
@@ -46,18 +46,18 @@ ON CONFLICT DO UPDATE SET
 WHERE excluded.collected_at >= predictions.collected_at
 """
 
-DAILY = """
-SELECT service_date,
-       COUNT(*)                                                  AS predictions,
-       AVG(predicted_time - scheduled_time) / 60.0               AS average_minutes,
-       AVG(predicted_time - scheduled_time >= :late) * 100       AS late_percent
+TOTALS = """
+SELECT {bucket}                                     AS bucket,
+       COUNT(*)                                     AS predictions,
+       SUM(predicted_time - scheduled_time)         AS delay_seconds,
+       SUM(predicted_time - scheduled_time >= :late) AS late
 FROM predictions
 WHERE route_id = :route_id
   AND service_date >= :since
   AND predicted_time <= :now
   AND predicted_time - collected_at <= :max_lead
-GROUP BY service_date
-ORDER BY service_date
+GROUP BY bucket
+ORDER BY bucket
 """
 
 
@@ -114,11 +114,12 @@ class History:
             ).fetchone()[0]
         return datetime.fromtimestamp(newest, BOSTON) if newest else None
 
-    def daily(self, route_id: str, days: int, now: datetime) -> list[DailyDelay]:
+    def _totals(self, bucket: str, route_id: str, days: int, now: datetime) -> list[sqlite3.Row]:
+        """Add up delays per bucket. `bucket` is our own SQL, never user input."""
         since = service_date(now) - timedelta(days=days - 1)
         with self._connect() as db:
-            rows = db.execute(
-                DAILY,
+            return db.execute(
+                TOTALS.format(bucket=bucket),
                 {
                     "route_id": route_id,
                     "since": since.isoformat(),
@@ -127,12 +128,33 @@ class History:
                     "max_lead": MAX_LEAD_SECONDS,
                 },
             ).fetchall()
+
+    def daily(self, route_id: str, days: int, now: datetime) -> list[DailyDelay]:
         return [
             DailyDelay(
-                service_date=row["service_date"],
-                predictions=row["predictions"],
-                average_predicted_delay_minutes=round(row["average_minutes"], 1),
-                predicted_late_percent=round(row["late_percent"], 1),
+                service_date=row["bucket"],
+                **_summary(row["predictions"], row["delay_seconds"], row["late"]),
             )
-            for row in rows
+            for row in self._totals("service_date", route_id, days, now)
         ]
+
+    def hourly(self, route_id: str, days: int, now: datetime) -> list[HourlyDelay]:
+        """Group by the Boston hour each bus was scheduled, from 3 AM round to 2 AM."""
+        by_hour: dict[int, list[int]] = {}
+        for row in self._totals("scheduled_time / 3600", route_id, days, now):
+            hour = datetime.fromtimestamp(row["bucket"] * 3600, BOSTON).hour
+            totals = by_hour.setdefault(hour, [0, 0, 0])
+            for i, column in enumerate(("predictions", "delay_seconds", "late")):
+                totals[i] += row[column]
+        return [
+            HourlyDelay(hour=hour, **_summary(*by_hour[hour]))
+            for hour in sorted(by_hour, key=lambda h: (h - 3) % 24)
+        ]
+
+
+def _summary(predictions: int, delay_seconds: int, late: int) -> dict:
+    return {
+        "predictions": predictions,
+        "average_predicted_delay_minutes": round(delay_seconds / predictions / 60, 1),
+        "predicted_late_percent": round(100 * late / predictions, 1),
+    }

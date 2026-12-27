@@ -22,6 +22,7 @@ def bus(trip="t1", delay=0, scheduled=NOON, **changes) -> Prediction:
         "id": "p",
         "trip_id": trip,
         "stop_id": "s1",
+        "station_id": None,
         "stop_name": "Harvard",
         "stop_sequence": 1,
         "headsign": "Nubian",
@@ -101,6 +102,20 @@ def test_days_and_routes_are_kept_separate(history):
     assert [d.average_predicted_delay_minutes for d in history.daily("1", 2, later)] == [4, 2]
     assert len(history.daily("1", 1, later)) == 1
     assert history.daily("28", 2, later) == []
+
+
+def test_hourly_summary_combines_days_and_follows_the_service_day(history):
+    midnight = NOON.replace(hour=0) + timedelta(days=1, minutes=30)
+    record(
+        history,
+        bus("a", 2),
+        bus("b", 6, scheduled=NOON - timedelta(days=1)),
+        bus("night", 1, scheduled=midnight),
+    )
+    noon, night = history.hourly("1", days=7, now=midnight + timedelta(hours=1))
+    assert (noon.hour, noon.predictions) == (12, 2)
+    assert (noon.average_predicted_delay_minutes, noon.predicted_late_percent) == (4.0, 50.0)
+    assert (night.hour, night.predictions) == (0, 1)
 
 
 @pytest.mark.parametrize(

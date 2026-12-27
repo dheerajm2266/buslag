@@ -1,22 +1,35 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Annotated
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.collector import collect_forever
 from app.config import Settings
 from app.history import LATE_SECONDS, History
-from app.mbta import MBTAClient, MBTAError, parse_predictions, parse_routes, parse_vehicles
+from app.mbta import (
+    MBTAClient,
+    MBTAError,
+    parse_predictions,
+    parse_routes,
+    parse_stops,
+    parse_vehicles,
+)
 from app.schemas import (
     DailyDelaysResponse,
+    HourlyDelaysResponse,
     PredictionsResponse,
     RoutesResponse,
+    StopsResponse,
     VehiclesResponse,
 )
+
+STATIC = Path(__file__).parent.parent / "static"
 
 
 def create_app(
@@ -65,8 +78,13 @@ def create_app(
             raise HTTPException(404, "This route is not tracked.")
         return route_id
 
+    def saved(request: Request) -> History:
+        return request.app.state.history
+
     Client = Annotated[MBTAClient, Depends(client)]
     RouteId = Annotated[str, Depends(known_route)]
+    Saved = Annotated[History, Depends(saved)]
+    Days = Annotated[int, Query(ge=1, le=90)]
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -79,6 +97,17 @@ def create_app(
             "/routes", {"filter[id]": ",".join(settings.route_ids)}, settings.route_cache_seconds
         )
         return RoutesResponse(fetched_at=fetched_at, routes=parse_routes(body))
+
+    @app.get("/routes/{route_id}/stops")
+    async def stops(
+        route_id: RouteId, mbta: Client, direction_id: Annotated[int, Query(ge=0, le=1)]
+    ) -> StopsResponse:
+        _, body = await mbta.get(
+            "/stops",
+            {"filter[route]": route_id, "filter[direction_id]": str(direction_id)},
+            settings.route_cache_seconds,
+        )
+        return StopsResponse(route_id=route_id, direction_id=direction_id, stops=parse_stops(body))
 
     @app.get("/routes/{route_id}/vehicles")
     async def vehicles(route_id: RouteId, mbta: Client) -> VehiclesResponse:
@@ -101,27 +130,33 @@ def create_app(
         found = [
             p
             for p in parse_predictions(body, now=datetime.now(timezone.utc))
-            if (stop_id is None or p.stop_id == stop_id)
+            if (stop_id is None or stop_id in (p.stop_id, p.station_id))
             and (direction_id is None or p.direction_id == direction_id)
         ]
         return PredictionsResponse(
             route_id=route_id, fetched_at=fetched_at, predictions=found[:limit]
         )
 
-    # Plain "def": FastAPI runs it in a worker thread, so SQLite cannot block the server.
+    def delays_info(route_id: str, history: History) -> dict:
+        return {
+            "route_id": route_id,
+            "last_collected_at": history.last_collected(route_id),
+            "late_means_minutes": LATE_SECONDS // 60,
+        }
+
+    # Plain "def": FastAPI runs these in a worker thread, so SQLite cannot block the server.
     @app.get("/routes/{route_id}/delays/daily")
-    def daily_delays(
-        route_id: RouteId,
-        request: Request,
-        days: Annotated[int, Query(ge=1, le=90)] = 14,
-    ) -> DailyDelaysResponse:
-        history: History = request.app.state.history
-        return DailyDelaysResponse(
-            route_id=route_id,
-            last_collected_at=history.last_collected(route_id),
-            late_means_minutes=LATE_SECONDS // 60,
-            days=history.daily(route_id, days, now=datetime.now(timezone.utc)),
-        )
+    def daily_delays(route_id: RouteId, history: Saved, days: Days = 14) -> DailyDelaysResponse:
+        found = history.daily(route_id, days, now=datetime.now(timezone.utc))
+        return DailyDelaysResponse(**delays_info(route_id, history), days=found)
+
+    @app.get("/routes/{route_id}/delays/hourly")
+    def hourly_delays(route_id: RouteId, history: Saved, days: Days = 14) -> HourlyDelaysResponse:
+        found = history.hourly(route_id, days, now=datetime.now(timezone.utc))
+        return HourlyDelaysResponse(**delays_info(route_id, history), hours=found)
+
+    # Last, so the endpoints above win. Everything else is a file from static/.
+    app.mount("/", StaticFiles(directory=STATIC, html=True))
 
     return app
 

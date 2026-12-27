@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MetroPulse: Boston bus tracker</title>
+  <meta name="description" content="Live locations, predicted arrivals and predicted-delay history for Boston bus routes.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>MetroPulse</h1>
+    <div class="controls">
+      <label>Route <select id="route" disabled><option>Loading…</option></select></label>
+      <label>Direction <select id="direction" disabled></select></label>
+    </div>
+    <p id="updated" class="muted"></p>
+  </header>
+
+  <p id="problem" role="alert" hidden></p>
+
+  <main>
+    <section class="map-section" aria-labelledby="map-title">
+      <h2 id="map-title">Live map</h2>
+      <p id="map-note" class="muted">Loading buses…</p>
+      <div id="map"></div>
+    </section>
+
+    <section aria-labelledby="arrivals-title">
+      <h2 id="arrivals-title">Upcoming arrivals</h2>
+      <label class="stop">Stop <select id="stop" disabled></select></label>
+      <ol id="arrivals"></ol>
+      <p id="arrivals-note" class="muted">Loading predictions…</p>
+    </section>
+
+    <section class="wide" aria-labelledby="delays-title">
+      <div class="title-row">
+        <h2 id="delays-title">Delay trends</h2>
+        <div class="toggle" role="group" aria-label="Group delays by">
+          <button type="button" data-view="hourly" aria-pressed="true">By hour</button>
+          <button type="button" data-view="daily" aria-pressed="false">By day</button>
+        </div>
+      </div>
+      <p id="delays-note" class="muted">Loading history…</p>
+      <div id="delays" hidden>
+        <div class="chart"><canvas id="chart" role="img" aria-label="Average predicted delay. The table below has the same numbers."></canvas></div>
+        <details>
+          <summary>Show as a table</summary>
+          <table>
+            <thead><tr><th id="bucket-title"></th><th>Average predicted delay</th><th>Predicted 5+ min late</th><th>Predictions</th></tr></thead>
+            <tbody id="delays-table"></tbody>
+          </table>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="muted">
+    <p>Data provided by MassDOT/MBTA. MetroPulse is independent and is not affiliated with or endorsed by MassDOT or the MBTA.
+      Times are predictions and may be wrong.</p>
+  </footer>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.js"
+    integrity="sha384-ac/FBCWpqQnSQNO3ICjazR6NBQs8P4+znLyNxNa2UFJoN2iiUoodzYWT++JBbDfU" crossorigin="anonymous"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>

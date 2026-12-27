@@ -21,9 +21,12 @@ Pace: 10-15 hours a week for four weeks.
 Done when: a restart loses nothing and the summary matches a hand-checked sample.
 
 ## Week 3: website
-- [ ] Delay summary by hour of day, for the chart
-- [ ] Route dropdown, Leaflet map, arrivals list, Chart.js delay chart, last-updated time
-- [ ] Loading, empty, stale and error states; usable on a phone
+- [x] Delay summary by hour of day
+- [x] Route, direction and stop pickers
+- [x] Live map, arrivals list, delay chart (by hour and by day), last-updated time
+- [x] Loading, empty, outdated and error states; works at phone width
+- [x] Checked in a browser with live data; the chart was checked with made-up history
+- [ ] Recheck the chart once several days of real history exist
 
 Done when: a stranger can pick a route and explain what each section shows.
 

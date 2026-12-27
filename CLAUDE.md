@@ -14,6 +14,7 @@ Owner is a college junior who wants to learn: explain decisions briefly, one fea
 - `app/collector.py` background loop that fills it, inside the web server process
 - `app/schemas.py` our response shapes
 - `app/main.py` endpoints
+- `static/` the website: plain HTML, CSS and JS, no build step; Leaflet and Chart.js from a CDN
 - `tests/` use a fake MBTA; tests must never call the real API
 
 ## Rules
@@ -21,6 +22,7 @@ Owner is a college junior who wants to learn: explain decisions briefly, one fea
 - Never call predictions "actual arrivals", or predicted delay "on-time performance".
 - Credit MassDOT/MBTA; never use their logos or imply endorsement. See `docs/PREFLIGHT.md`.
 - Run only one server process per database; two would collect twice.
+- In the browser, show outside data with `textContent`, never as HTML.
 - Secrets only in `.env` or host settings. Never ask for them in chat.
 - Ask before publishing, pushing publicly, or spending money.
 - Run tests and update `PROGRESS.md` after each milestone.
