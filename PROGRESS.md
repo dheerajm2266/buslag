@@ -37,6 +37,8 @@ Done when: a stranger can pick a route and explain what each section shows.
 - [x] Hosting files and deployment guide written
 - [x] Automatic tests and container check pass on GitHub
 - [x] Deployed to https://buslag.fly.dev with a persistent disk (2026-12-27); local history merged in
+- [x] Website redesigned for people in a rush: next bus first, one-tap choices, remembered stop, nearest stop
+- [ ] Deploy the redesign, after the 48-hour check
 - [ ] 3-5 people try it; fix the top confusions
 - [x] README with screenshots and architecture diagram; interview notes
 - [ ] Site stays up for 48 hours; check Fly usage

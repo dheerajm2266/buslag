@@ -8,6 +8,8 @@ const LIVE_REFRESH_MS = 20_000;
 const DELAY_REFRESH_MS = 5 * 60_000;
 const OLD_AFTER_SECONDS = 90;
 const HISTORY_DAYS = 14;
+const SAME_PLACE_METERS = 300;
+const LATE_MINUTES = 5; // the same meaning of "late" as the delay chart
 const BOSTON = "America/New_York";
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +17,7 @@ const clock = new Intl.DateTimeFormat("en-US", { timeZone: BOSTON, hour: "numeri
 
 const dateAndTime = new Intl.DateTimeFormat("en-US", { timeZone: BOSTON, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-const state = { routes: [], view: "hourly", updatedAt: null, failed: new Set() };
+const state = { routes: [], route: "", direction: "0", stops: [], arrivals: null, view: "hourly", updatedAt: null, failed: new Set() };
 
 // ---------- Helpers ----------
 
@@ -53,7 +55,23 @@ function fillSelect(select, options, value) {
   select.disabled = false;
 }
 
-const choice = () => ({ route: $("route").value, direction: $("direction").value, stop: $("stop").value });
+/** A row of buttons where one is pressed: a single tap, unlike a dropdown. */
+function fillChoices(group, options, value, onPick) {
+  group.replaceChildren(...options.map(({ id, label, title }) => {
+    const button = element("button", label);
+    button.type = "button";
+    button.title = title;
+    button.setAttribute("aria-pressed", id === value);
+    button.addEventListener("click", () => {
+      if (button.getAttribute("aria-pressed") === "true") return;
+      for (const other of group.children) other.setAttribute("aria-pressed", other === button);
+      onPick(id);
+    });
+    return button;
+  }));
+}
+
+const choice = () => ({ route: state.route, direction: state.direction, stop: $("stop").value });
 
 /** True if the user has not picked something else while we were waiting for an answer. */
 function stillChosen(asked) {
@@ -70,7 +88,8 @@ function untilText(time) {
   const seconds = (new Date(time) - Date.now()) / 1000;
   if (seconds <= 30) return "Now";
   const minutes = Math.round(seconds / 60);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} hr` + (minutes % 60 ? ` ${minutes % 60} min` : "");
 }
 
 function delayText(minutes) {
@@ -79,25 +98,58 @@ function delayText(minutes) {
   return `${Math.abs(rounded)} min ${rounded > 0 ? "late" : "early"}`;
 }
 
+// ---------- Links ----------
+
+const SAVED = "buslag-choices";
+
+/** Keep the choices in the address for refreshing and sharing, and in the browser for the next visit. */
+function saveLink() {
+  const { route, direction, stop } = choice();
+  const query = new URLSearchParams({ route, direction });
+  if (stop) query.set("stop", stop);
+  history.replaceState(null, "", `?${query}`);
+  try {
+    localStorage.setItem(SAVED, query);
+  } catch { /* private browsing can block this; the site works without it */ }
+}
+
+function savedChoices() {
+  try {
+    return new URLSearchParams(location.search || localStorage.getItem(SAVED) || "");
+  } catch {
+    return new URLSearchParams(location.search);
+  }
+}
+
 // ---------- Map ----------
 
 const map = L.map("map").setView([42.34, -71.09], 12);
 L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_CREDIT }).addTo(map);
 const stopLayer = L.layerGroup().addTo(map);
+const stopDots = new Map();
 const buses = new Map();
 
 function drawStops(stops) {
   stopLayer.clearLayers();
+  stopDots.clear();
   for (const stop of stops) {
-    L.circleMarker([stop.latitude, stop.longitude], { radius: 5, color: "#595959", weight: 2, fillColor: "#fff", fillOpacity: 1 })
+    const dot = L.circleMarker([stop.latitude, stop.longitude])
       .bindTooltip(element("span", stop.name))
-      .on("click", () => {
-        $("stop").value = stop.id;
-        loadArrivals();
-      })
+      .on("click", () => chooseStop(stop.id))
       .addTo(stopLayer);
+    stopDots.set(stop.id, dot);
   }
+  markChosenStop();
   if (stops.length) map.fitBounds(stops.map((s) => [s.latitude, s.longitude]), { padding: [20, 20] });
+}
+
+function markChosenStop() {
+  for (const [id, dot] of stopDots) {
+    const chosen = id === $("stop").value;
+    dot.setRadius(chosen ? 9 : 5);
+    dot.setStyle({ color: chosen ? "#fff" : "#595959", weight: 2, fillColor: chosen ? "#191919" : "#fff", fillOpacity: 1 });
+    if (chosen) dot.bringToFront();
+  }
 }
 
 function busIcon(bearing) {
@@ -146,7 +198,7 @@ function showAge() {
   const seconds = Math.max(0, Math.round((Date.now() - state.updatedAt) / 1000));
   const old = seconds > OLD_AFTER_SECONDS;
   const age = seconds < 60 ? `${seconds} sec ago` : `${Math.floor(seconds / 60)} min ago`;
-  $("updated").textContent = `Live data updated ${clock.format(state.updatedAt)} (${age})`;
+  $("updated").textContent = `Updated ${age}`;
   $("updated").classList.toggle("old", old);
 }
 
@@ -157,47 +209,68 @@ const loadBuses = () => attempt("bus locations", async () => {
   const vehicles = body.vehicles.filter((v) => String(v.direction_id) === direction);
   drawBuses(vehicles);
   $("map-note").textContent = vehicles.length
-    ? `${vehicles.length} ${vehicles.length === 1 ? "bus" : "buses"} heading this way. Click a white dot to choose that stop.`
-    : "No buses are reporting a location in this direction right now.";
+    ? `${vehicles.length} ${vehicles.length === 1 ? "bus" : "buses"} heading this way. Tap a dot to choose that stop.`
+    : "No buses on the map in this direction right now.";
   noteUpdated(body.fetched_at);
 });
 
 const loadArrivals = () => attempt("arrivals", async () => {
   const { route, direction, stop } = choice();
-  const query = new URLSearchParams({ direction_id: direction, limit: "15" });
-  if (stop) query.set("stop_id", stop);
+  if (!stop) {
+    state.arrivals = null;
+    return drawArrivals();
+  }
+  const query = new URLSearchParams({ direction_id: direction, stop_id: stop, limit: "4" });
   const body = await getJson(`/routes/${route}/predictions?${query}`);
   if (!stillChosen({ route, direction, stop })) return;
-
-  $("arrivals").replaceChildren(...body.predictions.map((p) => {
-    const row = document.createElement("li");
-    const scheduled = p.scheduled_time
-      ? `Scheduled ${clock.format(new Date(p.scheduled_time))}, predicted ${delayText((new Date(p.predicted_time) - new Date(p.scheduled_time)) / 60000)}`
-      : "No matching scheduled time";
-    row.append(
-      element("span", p.stop_name ?? "Unknown stop"),
-      element("span", untilText(p.predicted_time), "when"),
-      element("span", scheduled, "muted"),
-      element("span", clock.format(new Date(p.predicted_time)), "muted"),
-    );
-    return row;
-  }));
-  const lastStop = stop && $("stop").selectedIndex === $("stop").length - 1;
-  $("arrivals-note").textContent = body.predictions.length
-    ? body.notice
-    : lastStop
-      ? "Buses end their trip here, so you can't board in this direction. Try the other direction."
-      : "No upcoming buses are predicted here. Service may have ended for the day.";
+  state.arrivals = body.predictions;
+  drawArrivals();
   noteUpdated(body.fetched_at);
 });
+
+/** Also runs on a timer, so the countdown stays right even if new data stops coming. */
+function drawArrivals() {
+  const stop = $("stop").value;
+  // An arrival a few seconds ago is a bus still at the stop.
+  const coming = (state.arrivals ?? []).filter((p) => new Date(p.predicted_time) > Date.now() - 60_000);
+  $("arrivals").replaceChildren(...coming.map((p) => {
+    const row = document.createElement("li");
+    const detail = element("span", clock.format(new Date(p.predicted_time)), "detail");
+    if (p.scheduled_time) {
+      const delay = (new Date(p.predicted_time) - new Date(p.scheduled_time)) / 60000;
+      detail.append(", ", element("span", delayText(delay), delay >= LATE_MINUTES ? "late" : ""));
+    }
+    row.append(element("span", untilText(p.predicted_time), "when"), detail);
+    return row;
+  }));
+
+  const lastStop = stop && $("stop").selectedIndex === $("stop").length - 1;
+  $("arrivals-note").textContent =
+    !stop ? "Choose your stop to see the next bus. We'll remember it on this device."
+    : !state.arrivals ? "Loading…"
+    : coming.length ? "Predicted by MBTA, not confirmed."
+    : state.arrivals.length ? "Waiting for new predictions…"
+    : lastStop ? "Buses end here in this direction. Try the other direction."
+    : "No buses predicted here right now. Service may have ended for the day.";
+}
 
 const loadStops = () => attempt("stops", async () => {
   const { route, direction } = choice();
   const body = await getJson(`/routes/${route}/stops?direction_id=${direction}`);
   if (!stillChosen({ route, direction })) return;
-  const chosen = body.stops.some((s) => s.id === $("stop").value) ? $("stop").value : "";
-  fillSelect($("stop"), [["", "All stops"], ...body.stops.map((s) => [s.id, s.name])], chosen);
+  // The stop may come from a link or last visit, or from the other side of the street.
+  const wanted = $("stop").value || state.wantedStop;
+  const near = state.nearStop && nearestStop(body.stops, state.nearStop);
+  const chosen = body.stops.some((s) => s.id === wanted) ? wanted
+    : near && metersBetween(near, state.nearStop) < SAME_PLACE_METERS ? near.id
+    : "";
+  state.wantedStop = state.nearStop = null;
+  fillSelect($("stop"), [["", "Choose your stop"], ...body.stops.map((s) => [s.id, s.name])], chosen);
+  state.stops = body.stops;
+  $("nearest").disabled = body.stops.length < 2;
   drawStops(body.stops);
+  saveLink();
+  loadArrivals();
   state.stopsFor = `${route}/${direction}`;
 });
 
@@ -293,8 +366,9 @@ const loadDelays = () => attempt("delay trends", async () => {
   }
   const total = recorded.reduce((sum, r) => sum + r.predictions, 0);
   $("delays-note").textContent =
-    `Average predicted delay by ${view === "hourly" ? "hour of day" : "day"}, both directions, over up to ${HISTORY_DAYS} days ` +
-    `(${plural(total, "prediction")}, last recorded ${dateAndTime.format(new Date(body.last_collected_at))}). ${body.notice}`;
+    `Average predicted delay, both directions, last ${HISTORY_DAYS} days. Predictions, not confirmed arrivals.`;
+  $("delays-detail").textContent =
+    `${plural(total, "prediction")}, last recorded ${dateAndTime.format(new Date(body.last_collected_at))}. ${body.notice}`;
 
   const bars = toBars(body);
   drawChart(bars);
@@ -311,54 +385,121 @@ const loadDelays = () => attempt("delay trends", async () => {
   }));
 });
 
-// ---------- Reacting to the user and the clock ----------
+// ---------- Nearest stop ----------
 
-function clearLive() {
-  drawBuses([]);
-  $("arrivals").replaceChildren();
-  $("arrivals-note").textContent = "Loading predictions…";
-  $("map-note").textContent = "Loading buses…";
+const metersBetween = (a, b) => map.distance([a.latitude, a.longitude], [b.latitude, b.longitude]);
+const nearestStop = (stops, place) =>
+  stops.reduce((a, b) => (a && metersBetween(a, place) <= metersBetween(b, place) ? a : b), null);
+
+function distanceText(meters) {
+  const miles = meters / 1609.34;
+  return miles < 0.1 ? "less than 0.1 miles" : `about ${miles.toFixed(1)} miles`;
 }
 
-function changeDirection() {
-  clearLive();
-  stopLayer.clearLayers();
-  fillSelect($("stop"), [["", "All stops"]], "");
-  loadStops();
-  loadBuses();
+/** The location is used here in the browser and never sent to our server. */
+function findNearest() {
+  const asked = choice();
+  const say = (text) => { $("nearest-note").textContent = text; };
+  if (!navigator.geolocation) return say("This browser can't share a location. Choose a stop from the list.");
+  $("nearest").disabled = true;
+  say("Finding your location…");
+
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => {
+      if (!stillChosen(asked)) return;
+      $("nearest").disabled = false;
+      // Leave out the last stop: nobody can board there.
+      const nearest = nearestStop(state.stops.slice(0, -1), coords);
+      chooseStop(nearest.id);
+      say(`Nearest in this direction, ${distanceText(metersBetween(nearest, coords))} away.`);
+    },
+    (error) => {
+      if (!stillChosen(asked)) return;
+      $("nearest").disabled = false;
+      say(error.code === error.PERMISSION_DENIED
+        ? "Location is turned off for this site. Choose a stop from the list."
+        : "We couldn't find your location. Choose a stop from the list.");
+    },
+    { timeout: 10_000, maximumAge: 60_000 },
+  );
+}
+
+// ---------- Reacting to the user and the clock ----------
+
+function chooseStop(id) {
+  $("stop").value = id;
+  $("nearest-note").textContent = "";
+  $("nearest").disabled = false;
+  state.arrivals = null; // never show the old stop's times under the new name
+  drawArrivals();
+  markChosenStop();
+  saveLink();
   loadArrivals();
 }
 
-function changeRoute() {
-  const route = state.routes.find((r) => r.id === $("route").value);
-  const directions = route.direction_names.map((name, i) => [
-    i,
-    route.direction_destinations[i] ? `${name} to ${route.direction_destinations[i]}` : name,
-  ]);
-  fillSelect($("direction"), directions, "0");
+function clearLive() {
+  drawBuses([]);
+  state.arrivals = null;
+  $("arrivals").replaceChildren();
+  $("arrivals-note").textContent = "Loading…";
+  $("map-note").textContent = "Loading buses…";
+}
+
+function changeDirection(direction) {
+  state.direction = direction;
+  clearLive();
+  stopLayer.clearLayers();
+  stopDots.clear();
+  $("nearest").disabled = true;
+  $("nearest-note").textContent = "";
+  fillSelect($("stop"), [["", "Loading stops…"]], "");
+  $("stop").disabled = true;
+  loadStops();
+  loadBuses();
+}
+
+function changeRoute(id, direction = "0") {
+  state.route = id;
+  const route = state.routes.find((r) => r.id === id);
+  const directions = route.direction_names.map((name, i) => {
+    const end = route.direction_destinations[i];
+    return { id: String(i), label: end ? `To ${end}` : name, title: name };
+  });
+  fillChoices($("direction"), directions, direction, (picked) => {
+    // Turning around usually means crossing the street, so look for the stop opposite.
+    state.nearStop = state.stops.find((s) => s.id === $("stop").value) ?? null;
+    state.wantedStop = state.nearStop?.id ?? null;
+    changeDirection(picked);
+  });
   $("delays").hidden = true;
   $("delays-note").textContent = "Loading history…";
-  changeDirection();
+  changeDirection(direction);
   loadDelays();
 }
 
 const loadRoutes = () => attempt("routes", async () => {
   state.routes = (await getJson("/routes")).routes;
-  fillSelect($("route"), state.routes.map((r) => [r.id, `${r.id}: ${r.name}`]), state.routes[0].id);
-  changeRoute();
+  const saved = savedChoices();
+  const known = state.routes.find((r) => r.id === saved.get("route"));
+  const first = (known ?? state.routes[0]).id;
+  fillChoices($("route"), state.routes.map((r) => ({ id: r.id, label: r.id, title: r.name })), first, (id) => {
+    state.wantedStop = state.nearStop = null;
+    changeRoute(id);
+  });
+  if (known) state.wantedStop = saved.get("stop");
+  changeRoute(first, known && saved.get("direction") === "1" ? "1" : "0");
 });
 
 function refreshLive() {
   if (document.hidden) return; // do not spend requests on a tab nobody is looking at
   if (!state.routes.length) return void loadRoutes();
-  if (state.stopsFor !== `${$("route").value}/${$("direction").value}`) loadStops();
+  if (state.stopsFor !== `${state.route}/${state.direction}`) loadStops();
+  else loadArrivals();
   loadBuses();
-  loadArrivals();
 }
 
-$("route").addEventListener("change", changeRoute);
-$("direction").addEventListener("change", changeDirection);
-$("stop").addEventListener("change", loadArrivals);
+$("stop").addEventListener("change", () => chooseStop($("stop").value));
+$("nearest").addEventListener("click", findNearest);
 for (const button of document.querySelectorAll("[data-view]")) {
   button.addEventListener("click", () => {
     state.view = button.dataset.view;
@@ -370,4 +511,5 @@ document.addEventListener("visibilitychange", refreshLive);
 setInterval(refreshLive, LIVE_REFRESH_MS);
 setInterval(() => !document.hidden && state.routes.length && loadDelays(), DELAY_REFRESH_MS);
 setInterval(showAge, 1000);
+setInterval(() => state.arrivals && drawArrivals(), 10_000);
 loadRoutes();

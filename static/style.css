@@ -23,15 +23,15 @@ h1 { font-size: 1.5rem; }
 h2 { font-size: 1.125rem; }
 .muted { color: var(--muted); font-size: 0.875rem; }
 
-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 16px; }
-.controls { display: flex; flex-wrap: wrap; gap: 12px; }
-#updated { margin-left: auto; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.pickers { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 12px; }
+.choices { display: flex; gap: 8px; }
+.choices button { min-width: 56px; font-weight: 600; }
+[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #fff; }
 #updated.old { color: #a32020; font-weight: 600; }
 
-label { font-size: 0.875rem; font-weight: 600; }
-select, button { font: inherit; min-height: 40px; border: 1px solid #8a9099; border-radius: 6px; background: #fff; color: inherit; }
-select { max-width: 100%; padding: 0 8px; font-weight: 400; }
-label select { display: block; }
+select, button { font: inherit; min-height: 44px; border: 1px solid #8a9099; border-radius: 6px; background: #fff; color: inherit; }
+select { max-width: 100%; padding: 0 8px; }
 button { padding: 0 14px; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
@@ -40,6 +40,9 @@ button { padding: 0 14px; cursor: pointer; }
 main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
 section { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .wide { grid-column: 1 / -1; }
+/* Arrivals come first in the page, for phones. On wide screens the map sits to their left. */
+.map-section { grid-area: 1 / 1; }
+.arrivals-section { grid-area: 1 / 2; }
 
 #map { height: 460px; margin-top: 10px; border-radius: 6px; z-index: 0; }
 .bus {
@@ -53,17 +56,23 @@ section { min-width: 0; padding: 16px; border: 1px solid var(--line); border-rad
 /* A small arrow showing which way the bus faces. */
 .bus.moving i { border: 5px solid transparent; border-top-width: 0; border-bottom: 10px solid #fff; }
 
-.stop select { width: 100%; }
-#arrivals { max-height: 400px; margin: 10px 0; padding: 0; overflow-y: auto; list-style: none; }
-#arrivals li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
-#arrivals .when { font-weight: 600; text-align: right; }
-#arrivals .muted:last-child { text-align: right; }
+.stop-row { display: flex; gap: 8px; margin-top: 8px; }
+#stop { flex: 1; min-width: 0; }
+#nearest { flex: none; }
+#nearest:disabled { color: var(--muted); cursor: default; }
+#nearest-note:not(:empty) { margin-top: 6px; }
+#arrivals { margin: 8px 0; padding: 0; list-style: none; }
+#arrivals li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+#arrivals .when { font-weight: 600; white-space: nowrap; }
+/* The next bus is the reason people came, so make it readable at arm's length. */
+#arrivals li:first-child .when { font-size: 3rem; line-height: 1.1; }
+.detail { text-align: right; }
+.late { color: #a32020; font-weight: 600; }
 
 .title-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .toggle { display: flex; }
 .toggle button:first-child { border-radius: 6px 0 0 6px; }
 .toggle button:last-child { border-left: 0; border-radius: 0 6px 6px 0; }
-.toggle [aria-pressed="true"] { background: var(--accent); color: #fff; }
 .chart { position: relative; height: 280px; margin: 12px 0; }
 
 details { overflow-x: auto; }
@@ -76,6 +85,11 @@ footer { padding: 16px 0; }
 
 @media (max-width: 760px) {
   main { grid-template-columns: minmax(0, 1fr); }
-  #map { height: 340px; }
-  #updated { margin-left: 0; }
+  .map-section, .arrivals-section { grid-area: auto; }
+  #map { height: 300px; }
+  .choices { width: 100%; }
+  /* Full lines, so long stop names that start alike can be told apart. */
+  .stop-row { flex-direction: column; }
+  #stop { flex: none; }
+  .choices button { flex: 1; padding: 4px 8px; line-height: 1.25; }
 }
