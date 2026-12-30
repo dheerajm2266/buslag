@@ -2,33 +2,36 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-title" content="BusLag">
   <title>BusLag: Boston bus tracker</title>
   <meta name="description" content="Live locations, predicted arrivals and predicted-delay history for Boston bus routes.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
-    <h1>BusLag</h1>
-    <p id="updated" class="muted"></p>
+    <div class="brand"><img src="icon.svg" alt="" width="32" height="32"><h1>BusLag</h1></div>
+    <p id="updated"></p>
   </header>
-
-  <div class="pickers">
-    <div class="choices" id="route" role="group" aria-label="Route"></div>
-    <div class="choices" id="direction" role="group" aria-label="Direction"></div>
-  </div>
 
   <p id="problem" role="alert" hidden></p>
 
   <main>
-    <section class="arrivals-section" aria-labelledby="arrivals-title">
-      <h2 id="arrivals-title">Next bus</h2>
+    <section class="panel" aria-labelledby="arrivals-title">
+      <h2 id="arrivals-title" class="sr-only">Next bus</h2>
+      <div class="choices" id="route" role="group" aria-label="Route"></div>
+      <div class="choices" id="direction" role="group" aria-label="Direction"></div>
       <div class="stop-row">
         <select id="stop" aria-label="Your stop" disabled></select>
-        <button type="button" id="nearest" disabled>Nearest stop</button>
+        <button type="button" id="nearest" title="Nearest stop" disabled>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+          <span>Nearest stop</span>
+        </button>
       </div>
       <p id="nearest-note" class="muted" role="status"></p>
       <ol id="arrivals"></ol>
@@ -36,29 +39,37 @@
     </section>
 
     <section class="map-section" aria-labelledby="map-title">
-      <h2 id="map-title">Live map</h2>
-      <p id="map-note" class="muted">Loading buses…</p>
+      <h2 id="map-title" class="sr-only">Live map</h2>
       <div id="map"></div>
+      <p id="map-note">Loading buses…</p>
     </section>
 
-    <section class="wide" aria-labelledby="delays-title">
+    <section class="trends" aria-labelledby="delays-title">
       <div class="title-row">
-        <h2 id="delays-title">Delay trends</h2>
-        <div class="toggle" role="group" aria-label="Group delays by">
+        <div>
+          <h2 id="delays-title">Delay trends</h2>
+          <p id="delays-note" class="muted">Loading history…</p>
+        </div>
+        <div class="choices" role="group" aria-label="Group delays by">
           <button type="button" data-view="hourly" aria-pressed="true">By hour</button>
           <button type="button" data-view="daily" aria-pressed="false">By day</button>
         </div>
       </div>
-      <p id="delays-note" class="muted">Loading history…</p>
       <div id="delays" hidden>
+        <dl class="stats">
+          <div><dt>Average predicted delay</dt><dd id="stat-average"></dd></div>
+          <div><dt>Predicted 5+ min late</dt><dd id="stat-late"></dd></div>
+          <div><dt id="stat-worst-title"></dt><dd id="stat-worst"></dd></div>
+        </dl>
+        <p class="legend muted"><span class="key late-key"></span>Behind schedule <span class="key early-key"></span>Ahead of schedule</p>
         <div class="chart"><canvas id="chart" role="img" aria-label="Average predicted delay. The table below has the same numbers."></canvas></div>
         <details>
           <summary>Show the numbers</summary>
           <p id="delays-detail" class="muted"></p>
-          <table>
+          <div class="table-scroll"><table>
             <thead><tr><th id="bucket-title"></th><th>Average predicted delay</th><th>Predicted 5+ min late</th><th>Predictions</th></tr></thead>
             <tbody id="delays-table"></tbody>
-          </table>
+          </table></div>
         </details>
       </div>
     </section>

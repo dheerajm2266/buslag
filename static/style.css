@@ -1,9 +1,22 @@
 :root {
-  --ink: #191919;
-  --muted: #595959;
-  --line: #dcdfe3;
-  --page: #f4f5f7;
-  --accent: #1f6fc9;
+  color-scheme: light;
+  --ink: #101b2d;
+  --muted: #55637a;
+  --line: #e1e7ef;
+  --page: #f2f5f9;
+  --card: #fff;
+  --accent: #1d5bd8;
+  --late: #b42318;
+  --late-soft: #fdecea;
+  --slow: #8a4b08;
+  --slow-soft: #fdf1dc;
+  --good: #05603a;
+  --good-soft: #e3f5ec;
+  --early: #1849a9;
+  --early-soft: #e6eefc;
+  --radius: 16px;
+  --shadow: 0 1px 2px rgb(16 27 45 / 5%), 0 8px 24px rgb(16 27 45 / 7%);
+  --gap: 16px;
 }
 
 * { box-sizing: border-box; }
@@ -11,85 +24,217 @@
 
 body {
   margin: 0 auto;
-  max-width: 1200px;
-  padding: 16px;
+  max-width: 1360px;
+  padding: 0 max(24px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(24px, env(safe-area-inset-left));
   background: var(--page);
   color: var(--ink);
-  font: 16px/1.5 system-ui, sans-serif;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
 }
 
-h1, h2, p { margin: 0; }
-h1 { font-size: 1.5rem; }
-h2 { font-size: 1.125rem; }
+h1, h2, p, dl, dd { margin: 0; }
+h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
 .muted { color: var(--muted); font-size: 0.875rem; }
-
-header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.pickers { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 12px; }
-.choices { display: flex; gap: 8px; }
-.choices button { min-width: 56px; font-weight: 600; }
-[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #fff; }
-#updated.old { color: #a32020; font-weight: 600; }
-
-select, button { font: inherit; min-height: 44px; border: 1px solid #8a9099; border-radius: 6px; background: #fff; color: inherit; }
-select { max-width: 100%; padding: 0 8px; }
-button { padding: 0 14px; cursor: pointer; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-#problem { margin-bottom: 16px; padding: 10px 14px; border: 1px solid #d9a400; border-radius: 6px; background: #fff6d6; }
+/* ---------- Header ---------- */
 
-main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
-section { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-.wide { grid-column: 1 / -1; }
-/* Arrivals come first in the page, for phones. On wide screens the map sits to their left. */
-.map-section { grid-area: 1 / 1; }
-.arrivals-section { grid-area: 1 / 2; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; padding-top: max(16px, env(safe-area-inset-top)); }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand img { display: block; }
+#updated {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: var(--good-soft);
+  color: var(--good);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#updated:empty { display: none; }
+#updated::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+#updated.old { background: var(--late-soft); color: var(--late); }
+#problem { margin-bottom: var(--gap); padding: 12px 16px; border-radius: 12px; background: var(--slow-soft); color: var(--slow); font-size: 0.9375rem; }
 
-#map { height: 460px; margin-top: 10px; border-radius: 6px; z-index: 0; }
+/* ---------- Layout ---------- */
+
+main { display: grid; grid-template-columns: clamp(352px, 32vw, 384px) minmax(0, 1fr); gap: var(--gap); }
+section { min-width: 0; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); }
+.panel, .map-section { height: clamp(300px, 100svh - 88px, 760px); }
+.panel { padding: 20px; overflow-y: auto; }
+.map-section { position: relative; overflow: hidden; }
+.trends { grid-column: 1 / -1; padding: 24px; }
+
+/* ---------- Buttons and pickers ---------- */
+
+select, button { min-height: 44px; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.choices { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--page); }
+.choices button {
+  flex: 1;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: background-color 150ms, color 150ms, box-shadow 150ms;
+}
+.choices [aria-pressed="true"] { background: var(--card); color: var(--accent); box-shadow: 0 1px 3px rgb(16 27 45 / 18%); }
+#route button { font-size: 1.0625rem; font-weight: 700; }
+#route [aria-pressed="true"] { background: var(--accent); color: #fff; }
+#direction { margin-top: 8px; }
+
+.stop-row { display: flex; gap: 8px; margin-top: 12px; }
+#stop {
+  flex: 1;
+  min-width: 0;
+  padding: 0 38px 0 14px;
+  border: 1px solid #a9b4c4;
+  border-radius: 12px;
+  background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%2355637a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center / 12px;
+  appearance: none;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  transition: border-color 150ms;
+}
+#nearest {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--early-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+/* Before a stop is chosen, finding one is the main thing to do. Afterwards, an icon is enough. */
+.no-stop .stop-row { flex-direction: column; }
+.no-stop #stop { flex: none; }
+.no-stop #nearest { background: var(--accent); color: #fff; }
+.panel:not(.no-stop) #nearest span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+button:disabled, select:disabled { opacity: 0.55; cursor: default; }
+@media (hover: hover) {
+  .choices button:not([aria-pressed="true"]):hover { color: var(--ink); }
+  #stop:hover:enabled { border-color: var(--accent); }
+  #nearest:hover:enabled { background: #d6e3fb; }
+  .no-stop #nearest:hover:enabled { background: #174bb4; }
+}
+#nearest-note:not(:empty) { margin-top: 8px; padding: 0 2px; }
+
+/* ---------- Arrivals ---------- */
+
+#arrivals { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+#arrivals:empty { display: none; }
+#arrivals + p { padding: 0 2px; }
+#arrivals:empty + p { margin-top: 16px; }
+#arrivals li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; }
+#arrivals .when { font-size: 1.0625rem; font-weight: 700; white-space: nowrap; }
+#arrivals .time { color: var(--muted); font-size: 0.9375rem; white-space: nowrap; }
+.status { padding: 2px 10px; border-radius: 99px; background: var(--page); color: var(--muted); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.status.good { background: var(--good-soft); color: var(--good); }
+.status.early { background: var(--early-soft); color: var(--early); }
+.status.slow { background: var(--slow-soft); color: var(--slow); }
+.status.late { background: var(--late-soft); color: var(--late); }
+/* The next bus is the reason people came, so make it readable at arm's length. */
+#arrivals li:first-child { grid-template-columns: 1fr auto; gap: 2px 12px; padding: 14px 16px; border: 0; background: var(--ink); color: #fff; }
+#arrivals li:first-child .when { grid-row: 1 / 3; font-size: 3rem; line-height: 1.1; letter-spacing: -0.03em; word-spacing: 0.06em; }
+#arrivals li:first-child .time { justify-self: end; color: #fff; font-size: 1.0625rem; font-weight: 600; }
+#arrivals li:first-child .status { justify-self: end; }
+
+/* ---------- Map ---------- */
+
+#map { height: 100%; background: #f4f6f8; font-family: inherit; z-index: 0; }
+#map .leaflet-control-attribution { font-size: 11px; }
+/* Quieter map colors, so the buses stand out. */
+/* Set on each tile, because Safari ignores a filter on the pane around them. */
+.leaflet-tile { filter: saturate(0.6) opacity(0.72); }
+#map .leaflet-bar { border: 0; border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+#map .leaflet-bar a { width: 40px; height: 40px; color: var(--ink); line-height: 40px; }
+#map .leaflet-tooltip { padding: 6px 10px; border: 0; border-radius: 8px; box-shadow: var(--shadow); color: var(--ink); font-size: 0.8125rem; font-weight: 600; }
+#map-note {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: calc(100% - 80px);
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font-size: 0.875rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+.bus-marker { transition: transform 1s ease-out; }
+.zooming .bus-marker { transition: none; }
 .bus {
   display: grid;
   place-items: center;
-  border: 2px solid #fff;
+  width: 32px;
+  height: 32px;
+  border: 3px solid #fff;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+  box-shadow: 0 2px 8px rgb(16 27 45 / 40%);
 }
 /* A small arrow showing which way the bus faces. */
-.bus.moving i { border: 5px solid transparent; border-top-width: 0; border-bottom: 10px solid #fff; }
+.bus i { border: 5px solid transparent; border-top-width: 0; border-bottom: 14px solid #fff; }
 
-.stop-row { display: flex; gap: 8px; margin-top: 8px; }
-#stop { flex: 1; min-width: 0; }
-#nearest { flex: none; }
-#nearest:disabled { color: var(--muted); cursor: default; }
-#nearest-note:not(:empty) { margin-top: 6px; }
-#arrivals { margin: 8px 0; padding: 0; list-style: none; }
-#arrivals li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-#arrivals .when { font-weight: 600; white-space: nowrap; }
-/* The next bus is the reason people came, so make it readable at arm's length. */
-#arrivals li:first-child .when { font-size: 3rem; line-height: 1.1; }
-.detail { text-align: right; }
-.late { color: #a32020; font-weight: 600; }
+/* ---------- Delay trends ---------- */
 
-.title-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
-.toggle { display: flex; }
-.toggle button:first-child { border-radius: 6px 0 0 6px; }
-.toggle button:last-child { border-left: 0; border-radius: 0 6px 6px 0; }
-.chart { position: relative; height: 280px; margin: 12px 0; }
-
-details { overflow-x: auto; }
-summary { cursor: pointer; font-size: 0.875rem; }
+.title-row { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 12px; }
+.title-row .choices button { min-width: 88px; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
+.stats div { display: flex; flex-direction: column; justify-content: space-between; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+.stats dt { color: var(--muted); font-size: 0.8125rem; line-height: 1.35; }
+.stats dd span { color: var(--muted); font-size: 0.9375rem; font-weight: 500; letter-spacing: 0; }
+.stats dd { margin-top: 4px; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
+.legend { display: flex; align-items: center; gap: 6px; }
+.key { width: 10px; height: 10px; border-radius: 3px; }
+.late-key { background: #c2570c; }
+.early-key { margin-left: 12px; background: #2563eb; }
+.chart { position: relative; height: 300px; margin: 8px 0 12px; }
+summary { width: fit-content; padding: 10px 0; color: var(--accent); cursor: pointer; font-size: 0.875rem; font-weight: 600; }
+.table-scroll { overflow-x: auto; }
 table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
-th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; }
-th:first-child, td:first-child { text-align: left; }
+th, td { padding: 8px; border-bottom: 1px solid var(--line); text-align: right; }
+th { color: var(--muted); font-weight: 600; }
+th:first-child, td:first-child { text-align: left; white-space: nowrap; }
 
-footer { padding: 16px 0; }
+footer { padding: 24px 0; }
 
-@media (max-width: 760px) {
-  main { grid-template-columns: minmax(0, 1fr); }
-  .map-section, .arrivals-section { grid-area: auto; }
-  #map { height: 300px; }
-  .choices { width: 100%; }
-  /* Full lines, so long stop names that start alike can be told apart. */
-  .stop-row { flex-direction: column; }
-  #stop { flex: none; }
-  .choices button { flex: 1; padding: 4px 8px; line-height: 1.25; }
+/* ---------- Phones and small tablets ---------- */
+
+@media (max-width: 720px) {
+  body { padding-right: env(safe-area-inset-right); padding-left: env(safe-area-inset-left); }
+  header { padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top)); background: var(--card); }
+  #problem { margin: 0; border-radius: 0; }
+  main { display: flex; flex-direction: column; gap: 0; }
+  /* The map comes first, with arrivals sliding over its lower edge like a sheet. */
+  .map-section { order: -1; height: clamp(200px, 40svh, 420px); border-radius: 0; box-shadow: none; }
+  .map-section .leaflet-bottom { bottom: 20px; }
+  .panel { position: relative; z-index: 1; height: auto; margin-top: -20px; padding: 16px; border-radius: 20px 20px 0 0; box-shadow: 0 -6px 20px rgb(16 27 45 / 10%); overflow: visible; }
+  .trends { margin: 12px 12px 0; padding: 16px; }
+  .title-row .choices { width: 100%; }
+  .stats { grid-template-columns: 1fr; gap: 0; margin: 12px 0; }
+  .stats div { flex-direction: row; align-items: baseline; padding: 10px 2px; border-width: 0 0 1px; border-radius: 0; }
+  .stats dt { font-size: 0.875rem; }
+  .stats dd { margin: 0; font-size: 1.0625rem; }
+  /* Four buses are plenty on a small screen. */
+  #arrivals li:nth-child(n + 5) { display: none; }
+  .chart { height: 240px; }
+  footer { padding: 20px 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
 }
