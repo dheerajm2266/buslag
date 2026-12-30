@@ -3,7 +3,7 @@
 import asyncio
 import time
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
@@ -11,6 +11,9 @@ from app.config import Settings
 from app.schemas import Prediction, Route, Stop, Vehicle
 
 NOT_RUNNING = {"CANCELLED", "CANCELED", "SKIPPED", "NO_DATA"}
+# Just before 3 AM, MBTA can pair a bus with the previous day's schedule. A gap this
+# large means the wrong day, not a late bus.
+WRONG_DAY = timedelta(hours=12)
 
 
 class MBTAError(Exception):
@@ -142,6 +145,9 @@ def parse_predictions(body: dict, now: datetime) -> list[Prediction]:
         schedule = included.get(("schedule", _related_id(item, "schedule")), {})
         # Compare like with like: arrival with arrival, or departure with departure.
         field = "arrival_time" if a.get("arrival_time") else "departure_time"
+        predicted, scheduled = _time(a[field]), _time(schedule.get(field))
+        if scheduled and abs(predicted - scheduled) > WRONG_DAY:
+            scheduled = None
         predictions.append(
             Prediction(
                 id=item["id"],
@@ -152,8 +158,8 @@ def parse_predictions(body: dict, now: datetime) -> list[Prediction]:
                 stop_sequence=a.get("stop_sequence"),
                 headsign=trip.get("headsign"),
                 direction_id=a.get("direction_id"),
-                predicted_time=_time(a[field]),
-                scheduled_time=_time(schedule.get(field)),
+                predicted_time=predicted,
+                scheduled_time=scheduled,
             )
         )
     return sorted(predictions, key=lambda p: p.predicted_time)

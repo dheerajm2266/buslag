@@ -7,7 +7,7 @@
 See where Boston's route 1, 28 and 66 buses are, when they are predicted to arrive, and how
 late they tend to be predicted at each hour of the day. Built on the official MBTA V3 API.
 
-![BusLag showing route 1: live map, upcoming arrivals and predicted delay by hour](docs/images/desktop.png)
+![BusLag showing route 1: live map, next bus and predicted delay by hour](docs/images/desktop.png)
 
 <details>
 <summary>Narrow-screen layout</summary>
@@ -17,8 +17,9 @@ late they tend to be predicted at each hour of the day. Built on the official MB
 </details>
 
 ## Features
+- Your next bus first, in large text, compared with the schedule
+- Remembers your stop on your device, finds the nearest one, and can be bookmarked or shared as a link
 - Live map of buses, with the direction each one is facing
-- Upcoming arrivals for a whole route or one stop, compared with the schedule
 - Predicted-delay history by hour and by day, recorded every minute around the clock
 - Clear messages when data is loading, missing, outdated or unavailable
 
@@ -111,3 +112,5 @@ each trip is not recorded, because MBTA gives it no departure time.
 
 Data provided by MassDOT/MBTA. This project is not affiliated with or endorsed by either.
 Times are predictions, not confirmed arrivals. Map data © OpenStreetMap contributors.
+
+"Nearest stop" works out distances in your browser. Your location is not sent to BusLag's server.

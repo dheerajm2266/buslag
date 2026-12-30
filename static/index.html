@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BusLag: Boston bus tracker</title>
   <meta name="description" content="Live locations, predicted arrivals and predicted-delay history for Boston bus routes.">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
   <link rel="stylesheet" href="style.css">
@@ -13,27 +13,32 @@
 <body>
   <header>
     <h1>BusLag</h1>
-    <div class="controls">
-      <label>Route <select id="route" disabled><option>Loading…</option></select></label>
-      <label>Direction <select id="direction" disabled></select></label>
-    </div>
     <p id="updated" class="muted"></p>
   </header>
+
+  <div class="pickers">
+    <div class="choices" id="route" role="group" aria-label="Route"></div>
+    <div class="choices" id="direction" role="group" aria-label="Direction"></div>
+  </div>
 
   <p id="problem" role="alert" hidden></p>
 
   <main>
+    <section class="arrivals-section" aria-labelledby="arrivals-title">
+      <h2 id="arrivals-title">Next bus</h2>
+      <div class="stop-row">
+        <select id="stop" aria-label="Your stop" disabled></select>
+        <button type="button" id="nearest" disabled>Nearest stop</button>
+      </div>
+      <p id="nearest-note" class="muted" role="status"></p>
+      <ol id="arrivals"></ol>
+      <p id="arrivals-note" class="muted">Loading…</p>
+    </section>
+
     <section class="map-section" aria-labelledby="map-title">
       <h2 id="map-title">Live map</h2>
       <p id="map-note" class="muted">Loading buses…</p>
       <div id="map"></div>
-    </section>
-
-    <section aria-labelledby="arrivals-title">
-      <h2 id="arrivals-title">Upcoming arrivals</h2>
-      <label class="stop">Stop <select id="stop" disabled></select></label>
-      <ol id="arrivals"></ol>
-      <p id="arrivals-note" class="muted">Loading predictions…</p>
     </section>
 
     <section class="wide" aria-labelledby="delays-title">
@@ -48,7 +53,8 @@
       <div id="delays" hidden>
         <div class="chart"><canvas id="chart" role="img" aria-label="Average predicted delay. The table below has the same numbers."></canvas></div>
         <details>
-          <summary>Show as a table</summary>
+          <summary>Show the numbers</summary>
+          <p id="delays-detail" class="muted"></p>
           <table>
             <thead><tr><th id="bucket-title"></th><th>Average predicted delay</th><th>Predicted 5+ min late</th><th>Predictions</th></tr></thead>
             <tbody id="delays-table"></tbody>
