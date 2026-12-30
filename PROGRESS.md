@@ -40,7 +40,10 @@ Done when: a stranger can pick a route and explain what each section shows.
 - [x] Website redesigned for people in a rush: next bus first, one-tap choices, remembered stop, nearest stop
 - [x] Site stayed up for its first 68 hours (checked 2026-12-29)
 - [x] Fixed: buses just before 3 AM were compared with the previous day's schedule, about 24 hours off
-- [ ] Deploy the redesign and that fix, then remove the 180 wrong records already saved
+- [x] Deployed the redesign and that fix, and removed the 180 wrong records (2026-12-29)
+- [x] New visual design: larger map, arrival cards, delay headline numbers; checked in Chrome and in Safari on a simulated iPhone
+- [ ] Deploy the new visual design
+- [ ] Try the site on a real iPhone, including "Nearest stop" (works on a simulated one)
 - [ ] 3-5 people try it; fix the top confusions
 - [x] README with screenshots and architecture diagram; interview notes
 - [ ] Check Fly usage once its page shows a figure

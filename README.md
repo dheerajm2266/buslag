@@ -12,7 +12,7 @@ late they tend to be predicted at each hour of the day. Built on the official MB
 <details>
 <summary>Narrow-screen layout</summary>
 
-<img src="docs/images/phone.png" alt="BusLag in a narrow window, with the sections stacked" width="320">
+<img src="docs/images/phone.png" alt="BusLag at phone size: the map on top, with the next bus below it" width="320">
 
 </details>
 

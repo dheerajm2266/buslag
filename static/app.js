@@ -9,8 +9,10 @@ const DELAY_REFRESH_MS = 5 * 60_000;
 const OLD_AFTER_SECONDS = 90;
 const HISTORY_DAYS = 14;
 const SAME_PLACE_METERS = 300;
+const ENOUGH_PREDICTIONS = 100;
 const LATE_MINUTES = 5; // the same meaning of "late" as the delay chart
 const BOSTON = "America/New_York";
+const COLORS = { ink: "#101b2d", muted: "#55637a", line: "#e1e7ef", accent: "#1d5bd8", late: "#c2570c", early: "#2563eb" };
 
 const $ = (id) => document.getElementById(id);
 const clock = new Intl.DateTimeFormat("en-US", { timeZone: BOSTON, hour: "numeric", minute: "2-digit" });
@@ -98,6 +100,21 @@ function delayText(minutes) {
   return `${Math.abs(rounded)} min ${rounded > 0 ? "late" : "early"}`;
 }
 
+function delayKind(minutes) {
+  const rounded = Math.round(minutes);
+  if (minutes >= LATE_MINUTES) return "late";
+  return rounded > 0 ? "slow" : rounded < 0 ? "early" : "good";
+}
+
+/** What locals call it, and short enough to tell the many Mass Ave stops apart on a phone. */
+const stopName = (name) => name.replaceAll("Massachusetts Ave", "Mass Ave");
+
+const calmMotion = matchMedia("(prefers-reduced-motion: reduce)");
+function fadeIn(node) {
+  if (calmMotion.matches) return;
+  node.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "ease-out" });
+}
+
 // ---------- Links ----------
 
 const SAVED = "buslag-choices";
@@ -123,7 +140,11 @@ function savedChoices() {
 
 // ---------- Map ----------
 
-const map = L.map("map").setView([42.34, -71.09], 12);
+const map = L.map("map", { zoomControl: false, zoomSnap: 0.25 }).setView([42.34, -71.09], 12);
+L.control.zoom({ position: "topright" }).addTo(map);
+// Buses glide to a new position, but must stick to the map while it zooms.
+map.on("zoomstart", () => $("map").classList.add("zooming"));
+map.on("zoomend", () => setTimeout(() => $("map").classList.remove("zooming"), 50));
 L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_CREDIT }).addTo(map);
 const stopLayer = L.layerGroup().addTo(map);
 const stopDots = new Map();
@@ -134,34 +155,48 @@ function drawStops(stops) {
   stopDots.clear();
   for (const stop of stops) {
     const dot = L.circleMarker([stop.latitude, stop.longitude])
-      .bindTooltip(element("span", stop.name))
+      .bindTooltip(element("span", stopName(stop.name)), { offset: [8, 0] })
       .on("click", () => chooseStop(stop.id))
       .addTo(stopLayer);
     stopDots.set(stop.id, dot);
   }
   markChosenStop();
-  if (stops.length) map.fitBounds(stops.map((s) => [s.latitude, s.longitude]), { padding: [20, 20] });
+  fitRoute();
 }
+
+function fitRoute() {
+  const points = [...stopDots.values()].map((dot) => dot.getLatLng());
+  const { x: width, y: height } = map.getSize();
+  // With less room than the padding needs, Leaflet would jump to its closest zoom instead.
+  if (!points.length || width < 150 || height < 150) return;
+  // Leave space for the label above, and below for the map credit and the phone's arrivals sheet.
+  // No animation: Leaflet ignores a second fit while the first is still zooming.
+  map.fitBounds(points, { animate: false, paddingTopLeft: [24, 64], paddingBottomRight: [24, 48] });
+}
+
+// Fit again whenever the map changes size, for example when a phone is turned sideways.
+new ResizeObserver(() => {
+  map.invalidateSize({ pan: false });
+  fitRoute();
+}).observe($("map"));
 
 function markChosenStop() {
   for (const [id, dot] of stopDots) {
     const chosen = id === $("stop").value;
-    dot.setRadius(chosen ? 9 : 5);
-    dot.setStyle({ color: chosen ? "#fff" : "#595959", weight: 2, fillColor: chosen ? "#191919" : "#fff", fillOpacity: 1 });
+    dot.setRadius(chosen ? 10 : 5);
+    dot.setStyle({ color: chosen ? "#fff" : COLORS.accent, weight: chosen ? 3 : 2, fillColor: chosen ? COLORS.ink : "#fff", fillOpacity: 1 });
     if (chosen) dot.bringToFront();
   }
 }
 
-function busIcon(bearing) {
+function busDot(bearing) {
   const dot = element("div", "", "bus");
-  dot.style.cssText = "width:26px;height:26px";
   if (bearing !== null) {
-    dot.classList.add("moving");
     const arrow = document.createElement("i");
     arrow.style.transform = `rotate(${bearing}deg)`;
     dot.append(arrow);
   }
-  return L.divIcon({ html: dot, className: "", iconSize: [26, 26] });
+  return dot;
 }
 
 /** Move buses we already know, add new ones, and remove those that left. */
@@ -178,10 +213,12 @@ function drawBuses(vehicles) {
     const label = `Bus ${v.label ?? v.id}${seen}`;
     let marker = buses.get(v.id);
     if (!marker) {
-      marker = L.marker([v.latitude, v.longitude], { zIndexOffset: 1000 }).bindTooltip("").addTo(map);
+      const icon = L.divIcon({ html: "", className: "bus-marker", iconSize: [32, 32] });
+      marker = L.marker([v.latitude, v.longitude], { icon, zIndexOffset: 1000 }).bindTooltip("").addTo(map);
       buses.set(v.id, marker);
     }
-    marker.setLatLng([v.latitude, v.longitude]).setIcon(busIcon(v.bearing)).setTooltipContent(element("span", label));
+    marker.setLatLng([v.latitude, v.longitude]).setTooltipContent(element("span", label));
+    marker.getElement().replaceChildren(busDot(v.bearing));
     marker.getElement().setAttribute("aria-label", label);
   }
 }
@@ -209,8 +246,8 @@ const loadBuses = () => attempt("bus locations", async () => {
   const vehicles = body.vehicles.filter((v) => String(v.direction_id) === direction);
   drawBuses(vehicles);
   $("map-note").textContent = vehicles.length
-    ? `${vehicles.length} ${vehicles.length === 1 ? "bus" : "buses"} heading this way. Tap a dot to choose that stop.`
-    : "No buses on the map in this direction right now.";
+    ? `${vehicles.length} ${vehicles.length === 1 ? "bus" : "buses"} heading this way`
+    : "No buses on the map right now";
   noteUpdated(body.fetched_at);
 });
 
@@ -220,7 +257,7 @@ const loadArrivals = () => attempt("arrivals", async () => {
     state.arrivals = null;
     return drawArrivals();
   }
-  const query = new URLSearchParams({ direction_id: direction, stop_id: stop, limit: "4" });
+  const query = new URLSearchParams({ direction_id: direction, stop_id: stop, limit: "6" });
   const body = await getJson(`/routes/${route}/predictions?${query}`);
   if (!stillChosen({ route, direction, stop })) return;
   state.arrivals = body.predictions;
@@ -235,18 +272,24 @@ function drawArrivals() {
   const coming = (state.arrivals ?? []).filter((p) => new Date(p.predicted_time) > Date.now() - 60_000);
   $("arrivals").replaceChildren(...coming.map((p) => {
     const row = document.createElement("li");
-    const detail = element("span", clock.format(new Date(p.predicted_time)), "detail");
+    row.append(
+      element("span", untilText(p.predicted_time), "when"),
+      element("span", clock.format(new Date(p.predicted_time)), "time"),
+    );
     if (p.scheduled_time) {
       const delay = (new Date(p.predicted_time) - new Date(p.scheduled_time)) / 60000;
-      detail.append(", ", element("span", delayText(delay), delay >= LATE_MINUTES ? "late" : ""));
+      row.append(element("span", delayText(delay), `status ${delayKind(delay)}`));
     }
-    row.append(element("span", untilText(p.predicted_time), "when"), detail);
     return row;
   }));
 
+  if (coming.length && state.shownFor !== stop) fadeIn($("arrivals"));
+  state.shownFor = coming.length ? stop : null;
+  document.querySelector(".panel").classList.toggle("no-stop", !stop);
+
   const lastStop = stop && $("stop").selectedIndex === $("stop").length - 1;
   $("arrivals-note").textContent =
-    !stop ? "Choose your stop to see the next bus. We'll remember it on this device."
+    !stop ? "Choose your stop, or tap a dot on the map. We'll remember it on this device."
     : !state.arrivals ? "Loading…"
     : coming.length ? "Predicted by MBTA, not confirmed."
     : state.arrivals.length ? "Waiting for new predictions…"
@@ -265,7 +308,7 @@ const loadStops = () => attempt("stops", async () => {
     : near && metersBetween(near, state.nearStop) < SAME_PLACE_METERS ? near.id
     : "";
   state.wantedStop = state.nearStop = null;
-  fillSelect($("stop"), [["", "Choose your stop"], ...body.stops.map((s) => [s.id, s.name])], chosen);
+  fillSelect($("stop"), [["", "Choose your stop"], ...body.stops.map((s) => [s.id, stopName(s.name)])], chosen);
   state.stops = body.stops;
   $("nearest").disabled = body.stops.length < 2;
   drawStops(body.stops);
@@ -303,28 +346,55 @@ function toBars(body) {
 
 const averageText = (value) => (value === 0 ? "0 min" : `${Math.abs(value)} min ${value > 0 ? "late" : "early"}`);
 
+/** The three headline numbers above the chart. */
+function drawStats(bars) {
+  const found = bars.filter((b) => b.data);
+  const total = found.reduce((sum, b) => sum + b.data.predictions, 0);
+  const weighted = (key) => found.reduce((sum, b) => sum + b.data[key] * b.data.predictions, 0) / total;
+  $("stat-average").textContent = averageText(Number(weighted("average_predicted_delay_minutes").toFixed(1)));
+  $("stat-late").textContent = `${weighted("predicted_late_percent").toFixed(1)}%`;
+
+  // A handful of buses can make a quiet hour look terrible, so those don't count here.
+  const solid = found.filter((b) => b.data.predictions >= ENOUGH_PREDICTIONS);
+  const worst = solid.reduce((a, b) =>
+    a && a.data.average_predicted_delay_minutes >= b.data.average_predicted_delay_minutes ? a : b, null);
+  $("stat-worst-title").textContent = state.view === "hourly" ? "Most delayed hour" : "Most delayed day";
+  const ranLate = worst && worst.data.average_predicted_delay_minutes > 0;
+  $("stat-worst").textContent = ranLate ? `${worst.label} ` : worst ? "None late on average" : "Not enough data";
+  if (ranLate) $("stat-worst").append(element("span", averageText(worst.data.average_predicted_delay_minutes)));
+}
+
 let chart;
 function drawChart(bars) {
+  // Animate when the user asks for a different chart, not on the regular refresh.
+  const shown = `${state.route}/${state.view}`;
+  const animate = state.chartFor !== shown && !calmMotion.matches;
+  state.chartFor = shown;
   chart?.destroy();
+  const average = (bar) => bar.data?.average_predicted_delay_minutes ?? null;
+  const ticks = { color: COLORS.muted, font: { family: "system-ui, sans-serif", size: 12 } };
   chart = new Chart($("chart"), {
     type: "bar",
     data: {
       labels: bars.map((b) => b.label),
       datasets: [{
-        data: bars.map((b) => b.data?.average_predicted_delay_minutes ?? null),
-        backgroundColor: "#257de0",
+        data: bars.map(average),
+        backgroundColor: bars.map((b) => (average(b) > 0 ? COLORS.late : COLORS.early)),
         maxBarThickness: 24,
         borderRadius: 4,
       }],
     },
     options: {
-      animation: false,
+      animation: animate ? { duration: 350 } : false,
       maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
       plugins: {
         legend: { display: false },
         tooltip: {
           displayColors: false,
+          backgroundColor: COLORS.ink,
+          padding: 12,
+          cornerRadius: 10,
           callbacks: {
             label: ({ dataIndex }) => {
               const d = bars[dataIndex].data;
@@ -339,13 +409,14 @@ function drawChart(bars) {
         },
       },
       scales: {
-        x: { grid: { display: false }, ticks: { color: "#595959" } },
+        x: { grid: { display: false }, border: { display: false }, ticks: { ...ticks, maxRotation: 0, autoSkipPadding: 12 } },
         y: {
-          suggestedMin: 0,
-          suggestedMax: 5,
-          title: { display: true, text: "Minutes late (below 0 = early)", color: "#595959" },
-          grid: { color: (line) => (line.tick.value === 0 ? "#8a9099" : "#e7e7e7") },
-          ticks: { color: "#595959" },
+          suggestedMin: -1,
+          suggestedMax: 3,
+          border: { display: false },
+          title: { display: true, text: "Minutes late (below 0 = early)", color: COLORS.muted },
+          grid: { color: (line) => (line.tick.value === 0 ? "#8592a6" : COLORS.line) },
+          ticks: { ...ticks, precision: 0 },
         },
       },
     },
@@ -371,6 +442,7 @@ const loadDelays = () => attempt("delay trends", async () => {
     `${plural(total, "prediction")}, last recorded ${dateAndTime.format(new Date(body.last_collected_at))}. ${body.notice}`;
 
   const bars = toBars(body);
+  drawStats(bars);
   drawChart(bars);
   $("bucket-title").textContent = view === "hourly" ? "Hour" : "Day";
   $("delays-table").replaceChildren(...bars.filter((b) => b.data).map(({ label, data }) => {
