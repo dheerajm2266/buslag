@@ -38,9 +38,11 @@ Done when: a stranger can pick a route and explain what each section shows.
 - [x] Automatic tests and container check pass on GitHub
 - [x] Deployed to https://buslag.fly.dev with a persistent disk (2026-12-27); local history merged in
 - [x] Website redesigned for people in a rush: next bus first, one-tap choices, remembered stop, nearest stop
-- [ ] Deploy the redesign, after the 48-hour check
+- [x] Site stayed up for its first 68 hours (checked 2026-12-29)
+- [x] Fixed: buses just before 3 AM were compared with the previous day's schedule, about 24 hours off
+- [ ] Deploy the redesign and that fix, then remove the 180 wrong records already saved
 - [ ] 3-5 people try it; fix the top confusions
 - [x] README with screenshots and architecture diagram; interview notes
-- [ ] Site stays up for 48 hours; check Fly usage
+- [ ] Check Fly usage once its page shows a figure
 
 Done when: the public URL stays up for 48 hours with the collector running.

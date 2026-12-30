@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
+from app.mbta import parse_predictions
 
 NOW = datetime.now(timezone.utc)
 
@@ -169,6 +170,20 @@ def test_prediction_joins_stop_trip_and_schedule(api):
     assert datetime.fromisoformat(first_stop["scheduled_time"]) == datetime.fromisoformat(at(2))
     assert later["scheduled_time"] is None
     assert "not confirmed arrivals" in body["notice"]
+
+
+@pytest.mark.parametrize(
+    ("minutes_late", "matches"), [(-24 * 60, False), (90, True), (24 * 60 + 4, False)]
+)
+def test_a_schedule_from_another_day_is_ignored(minutes_late, matches):
+    """Just before 3 AM, MBTA pairs the next morning's buses with the previous day's schedule."""
+    schedule = {"arrival_time": at(10 - minutes_late), "departure_time": at(10 - minutes_late)}
+    body = {
+        "data": [prediction("p", at(10), at(10), schedule="sch")],
+        "included": [{"type": "schedule", "id": "sch", "attributes": schedule}],
+    }
+    (found,) = parse_predictions(body, now=NOW)
+    assert (found.scheduled_time is not None) == matches
 
 
 def test_prediction_filters(api):
