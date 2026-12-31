@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-title" content="BusLag">
-  <title>BusLag: Boston bus tracker</title>
-  <meta name="description" content="Live locations, predicted arrivals and predicted-delay history for Boston bus routes.">
+  <title>BusLag: is your Boston bus running late?</title>
+  <meta name="description" content="See when your Boston bus is predicted to arrive, where it is now, and how late its route usually runs.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
@@ -15,27 +15,48 @@
 </head>
 <body>
   <header>
-    <div class="brand"><img src="icon.svg" alt="" width="32" height="32"><h1>BusLag</h1></div>
+    <div class="brand"><img src="icon.svg" alt="" width="32" height="32"><span>BusLag</span></div>
+    <nav aria-label="Sections">
+      <a href="#next-bus">Next bus</a>
+      <a href="#trends">Usual delays</a>
+      <a href="#about">About</a>
+    </nav>
     <p id="updated"></p>
   </header>
+
+  <div class="intro" id="next-bus">
+    <h1>Is your Boston bus running late?</h1>
+    <p>Live times and usual delays<span id="covers"></span>.</p>
+  </div>
 
   <p id="problem" role="alert" hidden></p>
 
   <main>
     <section class="panel" aria-labelledby="arrivals-title">
-      <h2 id="arrivals-title" class="sr-only">Next bus</h2>
-      <div class="choices" id="route" role="group" aria-label="Route"></div>
-      <div class="choices" id="direction" role="group" aria-label="Direction"></div>
-      <div class="stop-row">
+      <h2 id="arrivals-title">Find your next bus</h2>
+      <!-- The three labels read as a sentence: Bus 1, to Harvard Square, from 77 Mass Ave. -->
+      <div class="field">
+        <span aria-hidden="true">Bus</span>
+        <div class="choices" id="route" role="group" aria-label="Bus route"></div>
+      </div>
+      <div class="field">
+        <span aria-hidden="true">To</span>
+        <div class="choices" id="direction" role="group" aria-label="Going to"></div>
+      </div>
+      <div class="field">
+        <span aria-hidden="true">From</span>
+        <div class="stop-row">
         <select id="stop" aria-label="Your stop" disabled></select>
         <button type="button" id="nearest" title="Nearest stop" disabled>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
           <span>Nearest stop</span>
         </button>
+        </div>
       </div>
       <p id="nearest-note" class="muted" role="status"></p>
       <ol id="arrivals"></ol>
       <p id="arrivals-note" class="muted">Loading…</p>
+      <a class="more" href="#trends">See how late this bus usually runs</a>
     </section>
 
     <section class="map-section" aria-labelledby="map-title">
@@ -44,10 +65,10 @@
       <p id="map-note">Loading buses…</p>
     </section>
 
-    <section class="trends" aria-labelledby="delays-title">
+    <section class="trends" id="trends" aria-labelledby="delays-title">
       <div class="title-row">
         <div>
-          <h2 id="delays-title">Delay trends</h2>
+          <h2 id="delays-title">How late does it usually run?</h2>
           <p id="delays-note" class="muted">Loading history…</p>
         </div>
         <div class="choices" role="group" aria-label="Group delays by">
@@ -72,6 +93,16 @@
           </table></div>
         </details>
       </div>
+    </section>
+
+    <section class="about" id="about" aria-labelledby="about-title">
+      <h2 id="about-title">What is BusLag?</h2>
+      <p>A free website that helps you decide when to leave for the bus.</p>
+      <ul>
+        <li><h3>Next bus</h3><p>MBTA's latest prediction for your stop, compared with the schedule.</p></li>
+        <li><h3>Live map</h3><p>Where each bus is now. Tap any dot to choose that stop.</p></li>
+        <li><h3>Usual delays</h3><p>BusLag saves MBTA's predictions every minute, to show which hours tend to run late.</p></li>
+      </ul>
     </section>
   </main>
 

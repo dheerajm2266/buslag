@@ -171,7 +171,7 @@ function fitRoute() {
   if (!points.length || width < 150 || height < 150) return;
   // Leave space for the label above, and below for the map credit and the phone's arrivals sheet.
   // No animation: Leaflet ignores a second fit while the first is still zooming.
-  map.fitBounds(points, { animate: false, paddingTopLeft: [24, 64], paddingBottomRight: [24, 48] });
+  map.fitBounds(points, { animate: false, paddingTopLeft: [24, 60], paddingBottomRight: [24, 40] });
 }
 
 // Fit again whenever the map changes size, for example when a phone is turned sideways.
@@ -239,6 +239,11 @@ function showAge() {
   $("updated").classList.toggle("old", old);
 }
 
+function headingTo() {
+  const end = state.routes.find((r) => r.id === state.route)?.direction_destinations[state.direction];
+  return end ? `to ${end}` : "heading this way";
+}
+
 const loadBuses = () => attempt("bus locations", async () => {
   const { route, direction } = choice();
   const body = await getJson(`/routes/${route}/vehicles`);
@@ -246,7 +251,7 @@ const loadBuses = () => attempt("bus locations", async () => {
   const vehicles = body.vehicles.filter((v) => String(v.direction_id) === direction);
   drawBuses(vehicles);
   $("map-note").textContent = vehicles.length
-    ? `${vehicles.length} ${vehicles.length === 1 ? "bus" : "buses"} heading this way`
+    ? `${vehicles.length} ${vehicles.length === 1 ? "bus" : "buses"} ${headingTo()}`
     : "No buses on the map right now";
   noteUpdated(body.fetched_at);
 });
@@ -270,8 +275,9 @@ function drawArrivals() {
   const stop = $("stop").value;
   // An arrival a few seconds ago is a bus still at the stop.
   const coming = (state.arrivals ?? []).filter((p) => new Date(p.predicted_time) > Date.now() - 60_000);
-  $("arrivals").replaceChildren(...coming.map((p) => {
+  $("arrivals").replaceChildren(...coming.map((p, i) => {
     const row = document.createElement("li");
+    if (i === 0) row.append(element("span", "Next bus", "label"));
     row.append(
       element("span", untilText(p.predicted_time), "when"),
       element("span", clock.format(new Date(p.predicted_time)), "time"),
@@ -533,9 +539,10 @@ function changeDirection(direction) {
 function changeRoute(id, direction = "0") {
   state.route = id;
   const route = state.routes.find((r) => r.id === id);
+  $("delays-title").textContent = `How late does bus ${id} usually run?`;
   const directions = route.direction_names.map((name, i) => {
     const end = route.direction_destinations[i];
-    return { id: String(i), label: end ? `To ${end}` : name, title: name };
+    return { id: String(i), label: end || name, title: name };
   });
   fillChoices($("direction"), directions, direction, (picked) => {
     // Turning around usually means crossing the street, so look for the stop opposite.
@@ -551,6 +558,8 @@ function changeRoute(id, direction = "0") {
 
 const loadRoutes = () => attempt("routes", async () => {
   state.routes = (await getJson("/routes")).routes;
+  const names = new Intl.ListFormat("en-US").format(state.routes.map((r) => r.id));
+  $("covers").textContent = ` for ${state.routes.length === 1 ? "bus" : "buses"} ${names}`;
   const saved = savedChoices();
   const known = state.routes.find((r) => r.id === saved.get("route"));
   const first = (known ?? state.routes[0]).id;
