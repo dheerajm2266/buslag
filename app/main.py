@@ -32,6 +32,15 @@ from app.schemas import (
 STATIC = Path(__file__).parent.parent / "static"
 
 
+class Website(StaticFiles):
+    """Static files that browsers must recheck, so a deploy never mixes old and new files."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def create_app(
     settings: Settings | None = None, transport: httpx.AsyncBaseTransport | None = None
 ) -> FastAPI:
@@ -156,7 +165,7 @@ def create_app(
         return HourlyDelaysResponse(**delays_info(route_id, history), hours=found)
 
     # Last, so the endpoints above win. Everything else is a file from static/.
-    app.mount("/", StaticFiles(directory=STATIC, html=True))
+    app.mount("/", Website(directory=STATIC, html=True))
 
     return app
 

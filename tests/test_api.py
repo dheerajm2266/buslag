@@ -211,6 +211,15 @@ def test_website_is_served_without_hiding_the_api(api):
     assert api.get("/.env").status_code == 404
 
 
+@pytest.mark.parametrize("path", ["/", "/app.js", "/style.css"])
+def test_browsers_recheck_website_files(api, path):
+    first = api.get(path)
+    assert first.headers["cache-control"] == "no-cache"
+    again = api.get(path, headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304
+    assert again.headers["cache-control"] == "no-cache"
+
+
 def test_untracked_route_is_404_and_never_reaches_mbta(api, mbta):
     assert api.get("/routes/999/vehicles").status_code == 404
     assert mbta.requests == []
