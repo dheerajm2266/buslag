@@ -16,7 +16,7 @@ Pace: 10-15 hours a week for four weeks.
 - [x] Predicted delay = predicted time - scheduled time, only when both exist
 - [x] Daily summary endpoint
 - [x] 7-minute live run (2026-12-27): 925 rows, no errors, summary matched a separate recalculation
-- [ ] Several full days of recorded history
+- [x] Several full days of recorded history: 73,401 records since 2026-12-26 (checked 2026-12-30)
 
 Done when: a restart loses nothing and the summary matches a hand-checked sample.
 
@@ -26,7 +26,7 @@ Done when: a restart loses nothing and the summary matches a hand-checked sample
 - [x] Live map, arrivals list, delay chart (by hour and by day), last-updated time
 - [x] Loading, empty, outdated and error states; works at phone width
 - [x] Checked in a browser with live data; the chart was checked with made-up history
-- [ ] Recheck the chart once several days of real history exist
+- [x] Rechecked the chart with several days of real history (2026-12-30)
 
 Done when: a stranger can pick a route and explain what each section shows.
 
@@ -42,10 +42,11 @@ Done when: a stranger can pick a route and explain what each section shows.
 - [x] Fixed: buses just before 3 AM were compared with the previous day's schedule, about 24 hours off
 - [x] Deployed the redesign and that fix, and removed the 180 wrong records (2026-12-29)
 - [x] New visual design: larger map, arrival cards, delay headline numbers; checked in Chrome and in Safari on a simulated iPhone
-- [ ] Deploy the new visual design
+- [x] Deployed the new visual design (2026-12-29)
+- [x] No wrong-day records after the first night with the fix (checked 2026-12-30)
 - [ ] Try the site on a real iPhone, including "Nearest stop" (works on a simulated one)
 - [ ] 3-5 people try it; fix the top confusions
 - [x] README with screenshots and architecture diagram; interview notes
-- [ ] Check Fly usage once its page shows a figure
+- [x] Fly usage: $0.22 in the first 3 days, about $2.30 a month (estimate), within the $5 included
 
 Done when: the public URL stays up for 48 hours with the collector running.
