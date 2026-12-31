@@ -44,6 +44,7 @@ Done when: a stranger can pick a route and explain what each section shows.
 - [x] New visual design: larger map, arrival cards, delay headline numbers; checked in Chrome and in Safari on a simulated iPhone
 - [x] Deployed the new visual design (2026-12-29)
 - [x] No wrong-day records after the first night with the fix (checked 2026-12-30)
+- [x] Made the purpose clear: headline, menu, labeled pickers, "What is BusLag?" section (2026-12-30)
 - [ ] Try the site on a real iPhone, including "Nearest stop" (works on a simulated one)
 - [ ] 3-5 people try it; fix the top confusions
 - [x] README with screenshots and architecture diagram; interview notes
